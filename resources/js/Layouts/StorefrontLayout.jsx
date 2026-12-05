@@ -27,7 +27,12 @@ function CartIcon({ count = 0, onClick }) {
 
 export default function StorefrontLayout({ children, title, description, activeCategory = null }) {
   const { props } = usePage();
-  const { auth, app, flash, cartCount = 0, categories = [], hasFlashSale = false, promoText = '', promoLink = '', popup } = props;
+  const { auth, app, flash, cartCount = 0, categories = [], hasFlashSale = false, promoEnabled = true, promoText = '', promoLink = '', popup } = props;
+  const cleanPromoText = typeof promoText === 'string' ? promoText.trim() : '';
+  const safePromoLink = (typeof promoLink === 'string' && (/^https?:\/\//i.test(promoLink.trim()) || /^\/(?!\/)/.test(promoLink.trim())))
+    ? promoLink.trim()
+    : '';
+  const showAnnouncementBar = Boolean(promoEnabled) && cleanPromoText !== '';
   const headerTemplate = app?.header_template || app?.settings?.header_template || 'modern_tabbed';
   
   // Header Navigation Colors (isolated so dark bars never inherit black link text)
@@ -111,33 +116,31 @@ export default function StorefrontLayout({ children, title, description, activeC
     router.post('/logout');
   };
 
+  const metaDesc = description || app?.meta_description || '';
   return (
     <>
-      {title ? (
-        <Head title={title}>
-          {description && <meta name="description" content={description} />}
-        </Head>
-      ) : description ? (
-        <Head>
-          <meta name="description" content={description} />
+      {title || metaDesc ? (
+        <Head title={title || undefined}>
+          {metaDesc && <meta head-key="description" name="description" content={metaDesc} />}
         </Head>
       ) : null}
 
-      {/* Top bar */}
-      <div className="hidden md:block bg-[#f1f3f5] text-gray-600 text-xs border-b border-gray-200">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-end h-9 gap-4">
-          {promoText && (
-            promoLink
-              ? <a href={promoLink} className="hover:text-[#f15a24] mr-auto font-medium" dangerouslySetInnerHTML={{ __html: promoText }} />
-              : <span className="mr-auto font-medium text-gray-700" dangerouslySetInnerHTML={{ __html: promoText }} />
-          )}
+      {/* Top bar — only shown when seller enables Announcement Bar and promo text is non-empty */}
+      {showAnnouncementBar && (
+        <div className="hidden md:block bg-[#f1f3f5] text-gray-700 text-xs border-b border-gray-200">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-end h-9 gap-4">
+            {safePromoLink
+              ? <a href={safePromoLink} className="hover:text-[#f15a24] mr-auto font-medium" dangerouslySetInnerHTML={{ __html: cleanPromoText }} />
+              : <span className="mr-auto font-medium text-gray-700" dangerouslySetInnerHTML={{ __html: cleanPromoText }} />
+            }
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main header */}
       <header className={`sticky z-40 transition-all duration-300 ${isScrolled ? 'top-0 sm:top-4 px-0 sm:px-4 lg:px-8 mb-4 pointer-events-none' : 'top-0 px-0'}`}>
         <div className={`mx-auto max-w-7xl transition-all duration-300 ${isScrolled ? 'bg-white/70 sm:bg-white/60 backdrop-blur-xl sm:border border-white/50 sm:shadow-[0_8px_30px_rgb(0,0,0,0.04)] sm:rounded-[2rem] px-4 md:px-6 pointer-events-auto border-b sm:border-b-0 border-gray-100' : 'bg-white border-b border-gray-100 px-4 sm:px-6 lg:px-8'}`}>
-          <div className="flex h-16 md:h-20 items-center gap-4 md:gap-6 lg:gap-10">
+          <div className="flex h-16 md:h-20 items-center justify-between gap-4 md:gap-6 lg:gap-10">
             
             {/* Mobile Hamburger */}
             <button onClick={() => setMenuOpen(true)} className="md:hidden p-2 -ml-2 text-gray-800" aria-label="Menu">
@@ -146,22 +149,23 @@ export default function StorefrontLayout({ children, title, description, activeC
               </svg>
             </button>
 
-            <a href="/" className="flex items-center gap-2 shrink-0 md:mr-4 flex-1 md:flex-none justify-center md:justify-start">
+            <a href="/" className="flex items-center gap-2 shrink-0 flex-1 md:flex-none justify-center md:justify-start" aria-label={`${app?.name || 'Store'} Home`}>
               {app?.logo_url
-                ? <img src={app.logo_url} alt={app?.name} className="h-10 md:h-12 w-auto max-w-[140px] object-contain" />
+                ? <img src={app.logo_url} alt={app?.name || 'Logo'} width="137" height="56" decoding="async" className="h-11 sm:h-12 md:h-14 w-auto max-w-[170px] sm:max-w-[200px] md:max-w-[220px] object-contain" />
                 : <span className="text-[#f15a24] font-black text-2xl tracking-tight">{app?.name || 'Projoss'}</span>
               }
             </a>
 
             {/* Desktop search */}
-            <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl min-w-0 group relative">
+            <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl min-w-0 group relative" role="search">
               <div className="flex w-full items-center rounded-full bg-white/80 border border-gray-200/60 focus-within:border-[#f15a24] focus-within:ring-1 focus-within:ring-[#f15a24]/20 overflow-hidden transition-all shadow-sm h-11 pl-4 pr-2">
-                <svg className="h-5 w-5 text-gray-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <svg aria-hidden="true" className="h-5 w-5 text-gray-500 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <circle cx="11" cy="11" r="7"/><path strokeLinecap="round" d="m20 20-3-3"/>
                 </svg>
                 <input id="desktop-search" type="text" value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                  aria-label="Search products"
                   placeholder="What are you looking for?"
-                  className="flex-1 h-full px-3 text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-gray-800 placeholder-gray-400" />
+                  className="flex-1 h-full px-3 text-sm bg-transparent border-none focus:outline-none focus:ring-0 text-gray-800 placeholder-gray-500" />
                 
                 <div className="hidden lg:flex items-center gap-1 shrink-0 bg-white px-2 py-1.5 rounded-full border border-gray-100 shadow-sm">
                   <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-gray-500 bg-gray-50 border border-gray-200 rounded">⌘</kbd>
@@ -171,7 +175,7 @@ export default function StorefrontLayout({ children, title, description, activeC
             </form>
 
             {/* Right icons (Desktop & Mobile adjustments) */}
-            <div className="flex items-center gap-4 md:gap-6 shrink-0 ml-auto md:ml-0">
+            <div className="flex items-center gap-4 md:gap-6 shrink-0">
               
               <button onClick={() => setSearchOpen(!searchOpen)} className="md:hidden p-2 text-gray-800" aria-label="Search">
                 <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -187,7 +191,7 @@ export default function StorefrontLayout({ children, title, description, activeC
               {/* Account dropdown */}
               {auth?.user ? (
                 <div className="hidden md:block relative group">
-                  <button className="flex flex-col items-center justify-center gap-1 text-gray-700 hover:text-[#f15a24] transition-colors">
+                  <button type="button" aria-label="Account menu" className="flex flex-col items-center justify-center gap-1 text-gray-700 hover:text-[#f15a24] transition-colors">
                     <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                       <circle cx="12" cy="8" r="4"/><path strokeLinecap="round" strokeLinejoin="round" d="M4 21v-1a8 8 0 0116 0v1"/>
                     </svg>
@@ -224,11 +228,12 @@ export default function StorefrontLayout({ children, title, description, activeC
         {/* Mobile search drop-down */}
         {searchOpen && (
           <div className="md:hidden border-t border-gray-100 bg-white px-4 py-3 shadow-sm">
-            <form onSubmit={handleSearch} className="flex items-center rounded-lg bg-gray-100/80 border border-gray-200 focus-within:border-[#f15a24] focus-within:bg-white overflow-hidden transition-all">
+            <form onSubmit={handleSearch} role="search" className="flex items-center rounded-lg bg-gray-100/80 border border-gray-200 focus-within:border-[#f15a24] focus-within:bg-white overflow-hidden transition-all">
               <input type="text" value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                aria-label="Search products"
                 placeholder={`Search in ${app?.name || 'store'}...`}
                 className="flex-1 min-w-0 h-10 px-4 text-sm bg-transparent border-none focus:outline-none focus:ring-0" autoFocus />
-              <button type="submit" className="shrink-0 h-10 px-4 text-gray-500 hover:text-[#f15a24] flex items-center justify-center">
+              <button type="submit" aria-label="Submit search" className="shrink-0 h-10 px-4 text-gray-600 hover:text-[#f15a24] flex items-center justify-center">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <circle cx="11" cy="11" r="7"/><path strokeLinecap="round" d="m20 20-3-3"/>
                 </svg>
@@ -239,54 +244,97 @@ export default function StorefrontLayout({ children, title, description, activeC
 
       </header>
 
-      {/* Template 2: Classic Category Strip (Dark Green / Configurable Bar) */}
-      {headerTemplate === 'classic_dark' && categoryList.length > 0 && (
-        <div
-          className="hidden lg:block header-nav-template-2 header-category-bar shadow-xs"
-          style={{ backgroundColor: headerNavBg }}
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-wrap items-center gap-x-7 gap-y-1 min-h-[44px] text-[13px] font-semibold" style={{ color: headerNavText }}>
-            {categoryList.map(cat => (
-              <div key={cat.id} className="relative group h-full flex items-center">
-                <a
-                  href={`/category/${cat.slug}`}
-                  style={{ color: activeCategory?.id === cat.id ? headerNavHover : headerNavText }}
-                  className={`cat-nav-link flex items-center gap-1.5 whitespace-nowrap transition-colors py-3 hover:opacity-90 ${activeCategory?.id === cat.id ? 'font-bold' : ''}`}
-                >
-                  <span>{cat.name}</span>
-                  {cat.children && (Array.isArray(cat.children) ? cat.children.length > 0 : Object.keys(cat.children).length > 0) && (
-                    <svg className="w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                  )}
-                </a>
-                
-                {cat.children && (Array.isArray(cat.children) ? cat.children.length > 0 : Object.keys(cat.children).length > 0) && (
-                  <div className="subcat-flyout absolute left-0 top-[100%] hidden group-hover:block z-[999] min-w-[220px] pt-1">
-                    <div className="bg-white rounded-xl shadow-xl border border-gray-100 py-2 flex flex-col relative before:absolute before:-top-4 before:left-0 before:w-full before:h-4 before:bg-transparent">
-                      {(Array.isArray(cat.children) ? cat.children : Object.values(cat.children)).map(child => (
-                        <a key={child.id} href={`/category/${child.slug}`} className="px-4 py-2.5 text-[13px] font-semibold text-gray-700 hover:text-[var(--brand-primary,#f15a24)] hover:bg-orange-50 transition-colors">
-                          {child.name}
-                        </a>
-                      ))}
+      {/* Template 2: Classic Category Strip (Dark Green / Single-Row Nav with More Dropdown) */}
+      {headerTemplate === 'classic_dark' && categoryList.length > 0 && (() => {
+        const primaryCats = categoryList.slice(0, 6);
+        const overflowCats = categoryList.slice(6);
+        const getChildren = (cat) => cat.children
+          ? (Array.isArray(cat.children) ? cat.children : Object.values(cat.children))
+          : [];
+
+        return (
+          <div
+            className="hidden lg:block header-nav-template-2 header-category-bar shadow-xs relative z-30"
+            style={{ backgroundColor: headerNavBg }}
+          >
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 min-h-[44px] text-[13px] font-semibold" style={{ color: headerNavText }}>
+              <div className="flex items-center gap-x-6 min-w-0">
+                {primaryCats.map(cat => {
+                  const subCats = getChildren(cat);
+                  return (
+                    <div key={cat.id} className="relative group h-full flex items-center shrink-0">
+                      <a
+                        href={`/category/${cat.slug}`}
+                        style={{ color: activeCategory?.id === cat.id ? headerNavHover : headerNavText }}
+                        className={`cat-nav-link flex items-center gap-1.5 whitespace-nowrap transition-colors py-3 hover:opacity-90 ${activeCategory?.id === cat.id ? 'font-bold' : ''}`}
+                      >
+                        <span className="truncate max-w-[170px]">{cat.name}</span>
+                        {subCats.length > 0 && (
+                          <svg className="w-3.5 h-3.5 opacity-75 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        )}
+                      </a>
+
+                      {subCats.length > 0 && (
+                        <div className="subcat-flyout absolute left-0 top-[100%] hidden group-hover:block z-[999] min-w-[220px] pt-1">
+                          <div className="bg-white rounded-xl shadow-xl border border-gray-100 py-2 flex flex-col relative before:absolute before:-top-4 before:left-0 before:w-full before:h-4 before:bg-transparent">
+                            {subCats.map(child => (
+                              <a key={child.id} href={`/category/${child.slug}`} className="px-4 py-2.5 text-[13px] font-semibold text-gray-700 hover:text-[var(--brand-primary,#f15a24)] hover:bg-orange-50 transition-colors">
+                                {child.name}
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {overflowCats.length > 0 && (
+                  <div className="relative group h-full flex items-center shrink-0">
+                    <button
+                      type="button"
+                      style={{ color: headerNavText }}
+                      className="cat-nav-link flex items-center gap-1.5 whitespace-nowrap transition-colors py-3 hover:opacity-90"
+                    >
+                      <span>More Categories</span>
+                      <svg className="w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div className="subcat-flyout absolute left-0 top-[100%] hidden group-hover:block z-[999] min-w-[240px] pt-1">
+                      <div className="bg-white rounded-xl shadow-xl border border-gray-100 py-2 max-h-[70vh] overflow-y-auto flex flex-col">
+                        {overflowCats.map(cat => (
+                          <a
+                            key={cat.id}
+                            href={`/category/${cat.slug}`}
+                            className={`px-4 py-2.5 text-[13px] font-semibold hover:text-[var(--brand-primary,#f15a24)] hover:bg-orange-50 transition-colors flex items-center justify-between gap-2 ${activeCategory?.id === cat.id ? 'text-[var(--brand-primary,#f15a24)] bg-orange-50/50' : 'text-gray-700'}`}
+                          >
+                            <span className="truncate">{cat.name}</span>
+                            {cat.products_count > 0 && (
+                              <span className="text-[11px] font-medium text-gray-600 shrink-0">{cat.products_count}</span>
+                            )}
+                          </a>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
               </div>
-            ))}
-            {hasFlashSale && (
-              <a
-                href="/shop?flash=1"
-                style={{ color: headerNavText }}
-                className="cat-nav-link ml-auto flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors py-3 font-bold hover:opacity-90"
-              >
-                <svg className="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <span>Offer Zone</span>
-              </a>
-            )}
+
+              {hasFlashSale && (
+                <a
+                  href="/shop?flash=1"
+                  style={{ color: headerNavText }}
+                  className="cat-nav-link ml-auto flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors py-3 font-bold hover:opacity-90"
+                >
+                  <svg className="w-4 h-4 text-amber-300 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Offer Zone</span>
+                </a>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Template 1: Modern Tabbed Category Dropdown & Navigation Bar (Clean White) */}
       {headerTemplate !== 'classic_dark' && (
@@ -324,7 +372,9 @@ export default function StorefrontLayout({ children, title, description, activeC
                             <div className="flex items-center gap-3">
                               <span className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center text-sm shrink-0 overflow-hidden text-gray-600">
                                 {cat.image ? (
-                                  <img src={imageUrl(cat.image)} alt={cat.name} className="w-full h-full object-cover" />
+                                  <img src={imageUrl(cat.image)} alt={cat.name} width="28" height="28" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                                ) : cat.icon ? (
+                                  <span aria-hidden="true" className="text-base leading-none">{cat.icon}</span>
                                 ) : (
                                   <CategoryVectorIcon slug={cat.slug} name={cat.name} className="w-4 h-4 text-gray-600 group-hover/sub:text-[var(--brand-primary,#f15a24)]" />
                                 )}
@@ -416,15 +466,15 @@ export default function StorefrontLayout({ children, title, description, activeC
           <div className="absolute left-0 top-0 bottom-0 w-[85%] max-w-sm bg-white flex flex-col shadow-2xl overflow-hidden">
             <div className="h-16 flex items-center justify-between px-5 border-b bg-gray-50">
               <div className="flex items-center gap-2 font-black text-xl text-[#f15a24]">
-                {app?.logo_url ? <img src={app.logo_url} alt="" className="h-8 w-auto object-contain" /> : (app?.name || 'Projoss')}
+                {app?.logo_url ? <img src={app.logo_url} alt={app?.name || 'Store logo'} width="88" height="36" decoding="async" className="h-9 w-auto max-w-[160px] object-contain" /> : (app?.name || 'Projoss')}
               </div>
-              <button onClick={() => setMenuOpen(false)} className="p-2 -mr-2 text-gray-500 hover:text-gray-900 rounded-full hover:bg-gray-200 transition-colors">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation menu" className="p-2 -mr-2 text-gray-600 hover:text-gray-900 rounded-full hover:bg-gray-200 transition-colors">
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
             </div>
             
             <nav className="flex-1 overflow-y-auto py-2">
-              <div className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-wider">Main Menu</div>
+              <div className="px-4 py-2 text-xs font-bold text-gray-600 uppercase tracking-wider">Main Menu</div>
               <a href="/" className="flex items-center px-6 py-3 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors">Home</a>
               <a href="/shop" className="flex items-center px-6 py-3 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors">Shop</a>
               <a href="/best-selling" className="flex items-center px-6 py-3 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors">Best Selling</a>
@@ -434,13 +484,15 @@ export default function StorefrontLayout({ children, title, description, activeC
               
               {categoryList.length > 0 && (
                 <>
-                  <div className="px-4 py-4 mt-2 text-xs font-bold text-gray-400 uppercase tracking-wider border-t border-gray-100">Categories</div>
+                  <div className="px-4 py-4 mt-2 text-xs font-bold text-gray-600 uppercase tracking-wider border-t border-gray-100">Categories</div>
                   {categoryList.map(cat => (
                     <a key={cat.id} href={`/category/${cat.slug}`}
                       className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors rounded-lg mx-2">
                       <span className="w-9 h-9 shrink-0 rounded-xl overflow-hidden bg-gray-100 ring-1 ring-gray-200 flex items-center justify-center text-gray-600">
                         {cat.image ? (
-                          <img src={imageUrl(cat.image)} alt={cat.name} className="w-full h-full object-cover" />
+                          <img src={imageUrl(cat.image)} alt={cat.name} width="36" height="36" loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                        ) : cat.icon ? (
+                          <span aria-hidden="true" className="text-lg leading-none">{cat.icon}</span>
                         ) : (
                           <CategoryVectorIcon slug={cat.slug} name={cat.name} className="w-5 h-5 text-gray-600" />
                         )}
@@ -451,7 +503,7 @@ export default function StorefrontLayout({ children, title, description, activeC
                 </>
               )}
 
-              <div className="px-4 py-4 mt-2 text-xs font-bold text-gray-400 uppercase tracking-wider border-t border-gray-100">Support</div>
+              <div className="px-4 py-4 mt-2 text-xs font-bold text-gray-600 uppercase tracking-wider border-t border-gray-100">Support</div>
               <a href="/contact" className="flex items-center px-6 py-3 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors">Contact Us</a>
               <a href="/track" className="flex items-center px-6 py-3 text-sm font-medium text-gray-700 hover:text-[#f15a24] hover:bg-orange-50 transition-colors">Track Order</a>
             </nav>
@@ -481,27 +533,27 @@ export default function StorefrontLayout({ children, title, description, activeC
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm px-6 sm:px-10 py-12 lg:py-16">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-8">
               <div className="lg:col-span-2">
-                <a href="/" className="flex items-center gap-2 mb-5 inline-block">
+                <a href="/" aria-label={`${app?.name || 'Store'} Home`} className="inline-flex items-center gap-2 mb-5">
                   {app?.logo_url
-                    ? <img src={app.logo_url} alt="" className="h-10 w-auto object-contain" />
+                    ? <img src={app.logo_url} alt={`${app?.name || 'Store'} logo`} width="122" height="50" loading="lazy" decoding="async" className="h-12 w-auto max-w-[200px] object-contain" />
                     : <span className="text-[#f15a24] font-black text-xl">{app?.name}</span>
                   }
                 </a>
-                <p className="text-gray-500 text-sm leading-relaxed max-w-md">
+                <p className="text-gray-600 text-sm leading-relaxed max-w-md">
                   {app?.settings?.footer_text || app?.footer_text || 'Your one-stop marketplace for quality products at great prices. We deliver the best items directly to your doorstep with care.'}
                 </p>
               </div>
               <div>
-                <h4 className="font-bold text-gray-900 text-base mb-5 uppercase tracking-wider">Quick Links</h4>
-                <ul className="space-y-3 text-sm text-gray-500">
+                <h2 className="font-bold text-gray-900 text-base mb-5 uppercase tracking-wider">Quick Links</h2>
+                <ul className="space-y-3 text-sm text-gray-600">
                   <li><a href="/shop" className="hover:text-[#f15a24] transition-colors">Shop All</a></li>
                   <li><a href="/contact" className="hover:text-[#f15a24] transition-colors">Contact Us</a></li>
                   <li><a href="/track" className="hover:text-[#f15a24] transition-colors">Track Order</a></li>
                 </ul>
               </div>
               <div>
-                <h4 className="font-bold text-gray-900 text-base mb-5 uppercase tracking-wider">Legal & Policy</h4>
-                <ul className="space-y-3 text-sm text-gray-500">
+                <h2 className="font-bold text-gray-900 text-base mb-5 uppercase tracking-wider">Legal & Policy</h2>
+                <ul className="space-y-3 text-sm text-gray-600">
                   <li><a href="/terms" className="hover:text-[#f15a24] transition-colors">Terms & Conditions</a></li>
                   <li><a href="/privacy" className="hover:text-[#f15a24] transition-colors">Privacy Policy</a></li>
                   <li><a href="/refund-policy" className="hover:text-[#f15a24] transition-colors">Refund Policy</a></li>
@@ -509,7 +561,7 @@ export default function StorefrontLayout({ children, title, description, activeC
               </div>
             </div>
             <div className="border-t border-gray-100 mt-12 pt-8 text-center md:text-left flex flex-col md:flex-row items-center justify-between gap-4">
-              <p className="text-gray-400 text-sm font-medium">
+              <p className="text-gray-600 text-sm font-medium">
                 &copy; {new Date().getFullYear()} {app?.name || 'Projoss'}. All rights reserved.
               </p>
               {footerCreditEnabled && (
@@ -519,8 +571,8 @@ export default function StorefrontLayout({ children, title, description, activeC
                   rel="noopener noreferrer" 
                   className="inline-flex items-center gap-2 border border-gray-100 bg-white rounded-full px-3 py-1.5 shadow-sm hover:shadow-md hover:border-gray-200 transition-all"
                 >
-                  <span className="text-[11px] font-extrabold text-slate-500 tracking-wider">{footerCreditPrefix}</span>
-                  <span className="bg-[#f15a24] text-white text-[11px] font-extrabold px-3 py-1 rounded-full tracking-wider">{footerCreditName}</span>
+                  <span className="text-[11px] font-extrabold text-slate-600 tracking-wider">{footerCreditPrefix}</span>
+                  <span style={{ backgroundColor: 'var(--brand-primary-contrast, #9f490e)' }} className="text-white text-[11px] font-extrabold px-3 py-1 rounded-full tracking-wider">{footerCreditName}</span>
                 </a>
               )}
             </div>
@@ -529,29 +581,29 @@ export default function StorefrontLayout({ children, title, description, activeC
       </footer>
 
       {/* Sticky Bottom Mobile Menu */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#f15a24] text-white flex justify-around items-center h-[60px] z-[45] shadow-[0_-4px_10px_rgba(0,0,0,0.1)] pb-safe">
-        <a href="/" className="flex flex-col items-center justify-center w-full h-full text-white/90 hover:text-white hover:bg-black/10 transition-colors">
-          <svg className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-          <span className="text-[9px] font-bold tracking-wide">Home</span>
+      <div style={{ backgroundColor: 'var(--brand-primary-contrast, #9f490e)' }} className="md:hidden fixed bottom-0 left-0 right-0 text-white flex justify-around items-center h-[60px] z-[45] shadow-[0_-4px_10px_rgba(0,0,0,0.1)] pb-safe">
+        <a href="/" className="flex flex-col items-center justify-center w-full h-full text-white hover:bg-black/15 transition-colors">
+          <svg aria-hidden="true" className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span className="text-[10px] font-bold tracking-wide">Home</span>
         </a>
-        <button onClick={() => setMenuOpen(true)} className="flex flex-col items-center justify-center w-full h-full text-white/90 hover:text-white hover:bg-black/10 transition-colors">
-          <svg className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-          <span className="text-[9px] font-bold tracking-wide">Menu</span>
+        <button type="button" onClick={() => setMenuOpen(true)} className="flex flex-col items-center justify-center w-full h-full text-white hover:bg-black/15 transition-colors">
+          <svg aria-hidden="true" className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span className="text-[10px] font-bold tracking-wide">Menu</span>
         </button>
-        <button onClick={() => setCartOpen(true)} className="flex flex-col items-center justify-center w-full h-full text-white/90 hover:text-white hover:bg-black/10 transition-colors relative">
+        <button type="button" onClick={() => setCartOpen(true)} className="flex flex-col items-center justify-center w-full h-full text-white hover:bg-black/15 transition-colors relative">
           <div className="relative">
-            <svg className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+            <svg aria-hidden="true" className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
             {cartCount > 0 && <span className="absolute -top-1 -right-2 bg-black text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">{cartCount}</span>}
           </div>
-          <span className="text-[9px] font-bold tracking-wide">Cart</span>
+          <span className="text-[10px] font-bold tracking-wide">Cart</span>
         </button>
-        <button onClick={() => { setSearchOpen(true); window.scrollTo({top:0, behavior:'smooth'}); }} className="flex flex-col items-center justify-center w-full h-full text-white/90 hover:text-white hover:bg-black/10 transition-colors">
-          <svg className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          <span className="text-[9px] font-bold tracking-wide">Search</span>
+        <button type="button" onClick={() => { setSearchOpen(true); window.scrollTo({top:0, behavior:'smooth'}); }} className="flex flex-col items-center justify-center w-full h-full text-white hover:bg-black/15 transition-colors">
+          <svg aria-hidden="true" className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <span className="text-[10px] font-bold tracking-wide">Search</span>
         </button>
-        <a href={auth?.user ? '/account' : '/login'} className="flex flex-col items-center justify-center w-full h-full text-white/90 hover:text-white hover:bg-black/10 transition-colors">
-          <svg className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-          <span className="text-[9px] font-bold tracking-wide">Account</span>
+        <a href={auth?.user ? '/account' : '/login'} className="flex flex-col items-center justify-center w-full h-full text-white hover:bg-black/15 transition-colors">
+          <svg aria-hidden="true" className="h-5 w-5 mb-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <span className="text-[10px] font-bold tracking-wide">Account</span>
         </a>
       </div>
 
@@ -630,9 +682,11 @@ export default function StorefrontLayout({ children, title, description, activeC
 
           {/* Main toggle button */}
           <button
+            type="button"
             onClick={() => setChatOpen(o => !o)}
+            aria-label={chatOpen ? 'Close support chat menu' : 'Open support chat menu'}
             title={chatOpen ? 'Close' : 'Chat with us'}
-            className="w-14 h-14 rounded-full shadow-2xl flex items-center justify-center border-4 border-white"
+            className="w-14 h-14 rounded-full shadow-2xl flex items-center justify-center border-4 border-white cursor-pointer"
             style={{
               background: chatOpen
                 ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'

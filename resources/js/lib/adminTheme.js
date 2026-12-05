@@ -1,3 +1,4 @@
+import { accessibleColors } from '@/lib/utils';
 // Admin Theme Definitions and Helpers
 
 export const HEADER_TEMPLATES = [
@@ -160,8 +161,9 @@ export function generateThemePalette(primaryHex, presetId = 'custom', linkHex = 
   const borderB = Math.min(255, Math.floor(b * 0.25 + 255 * 0.75));
   const borderHex = `#${((1 << 24) + (borderR << 16) + (borderG << 8) + borderB).toString(16).slice(1)}`;
 
-  // Link color logic
-  const activeLink = (linkHex && linkHex.trim() !== '') ? linkHex : primaryHex;
+  // Link color & accessible contrast logic (ensures >= 4.5:1 WCAG AA ratio on white/dark surfaces)
+  const contrastFill = accessibleColors(primaryHex || '#f97316', '#ffffff').backgroundColor;
+  const activeLink = (linkHex && linkHex.trim() !== '') ? linkHex : contrastFill;
   const linkRgb = hexToRgb(activeLink || primaryHex);
   const linkHoverR = Math.max(0, Math.floor(linkRgb.r * 0.80));
   const linkHoverG = Math.max(0, Math.floor(linkRgb.g * 0.80));
@@ -173,6 +175,7 @@ export function generateThemePalette(primaryHex, presetId = 'custom', linkHex = 
     name: matchingPreset?.name || (presetId === 'custom' ? 'Custom Color' : 'Theme'),
     badge: matchingPreset?.badge || 'Custom',
     primary: primaryHex,
+    contrastFill,
     hover: hoverHex,
     light: lightHex,
     border: borderHex,
@@ -199,6 +202,7 @@ export function applyAdminTheme(palette) {
 
   // Global Brand tokens (Storefront & User Dashboard)
   root.style.setProperty('--brand-primary', palette.primary);
+  root.style.setProperty('--brand-primary-contrast', palette.contrastFill || palette.primary);
   root.style.setProperty('--brand-primary-hover', palette.hover);
   root.style.setProperty('--brand-primary-light', palette.light);
   root.style.setProperty('--brand-primary-border', palette.border);

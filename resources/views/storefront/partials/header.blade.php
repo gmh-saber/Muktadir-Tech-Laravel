@@ -1,8 +1,9 @@
 @php
+  $promoEnabled = setting('header_promo_enabled', '1') !== '0';
   $promoText = trim((string) setting('header_promo_text', ''));
   $promoLink = trim((string) setting('header_promo_link', ''));
-  // SECURITY: Only allow http/https links — prevent javascript: URL injection
-  if ($promoLink !== '' && ! preg_match('/^https?:\/\//i', $promoLink)) {
+  // SECURITY: Only allow https?:// URLs or same-origin /-prefixed paths — prevent javascript: injection
+  if ($promoLink !== '' && ! preg_match('/^(https?:\/\/|\/(?!\/))/i', $promoLink)) {
       $promoLink = '';
   }
   // SECURITY: Safer than strip_tags with allowed tags (which still permits event attributes).
@@ -14,8 +15,8 @@
   );
 @endphp
 
-{{-- Top bar — desktop/tablet only --}}
-@if($promoText !== '')
+{{-- Top bar — desktop/tablet only when enabled and announcement text is set --}}
+@if($promoEnabled && $promoText !== '')
   <div class="hidden md:block bg-ink text-white text-xs">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-between h-9">
       <p class="text-white/70">
@@ -29,13 +30,6 @@
         <a href="{{ route('contact') }}" class="hover:text-white">Help &amp; Support</a>
         <a href="{{ route('track') }}" class="hover:text-white">Track Order</a>
       </div>
-    </div>
-  </div>
-@else
-  <div class="hidden md:block bg-ink text-white text-xs">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-end h-9 gap-4 text-white/70">
-      <a href="{{ route('contact') }}" class="hover:text-white">Help &amp; Support</a>
-      <a href="{{ route('track') }}" class="hover:text-white">Track Order</a>
     </div>
   </div>
 @endif

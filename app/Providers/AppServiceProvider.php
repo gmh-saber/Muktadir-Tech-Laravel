@@ -39,10 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with([
                 'siteName'      => site_name(),
-                'navCategories' => Category::where('is_active', true)
-                    ->withCount(['products' => fn ($q) => $q->published()])
-                    ->orderBy('position')
-                    ->get(),
+                'navCategories' => collect(Category::storefrontNavRoots())->map(fn ($c) => (object) $c),
                 'hasFlashSale'  => Product::query()->published()->where('is_flash_sale', true)->exists(),
                 'cartItems'     => $cart->items(),
                 'cartCount'     => $cart->count(),

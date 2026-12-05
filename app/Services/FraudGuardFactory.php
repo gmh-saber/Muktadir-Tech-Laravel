@@ -42,10 +42,10 @@ class FraudGuardFactory
         $provider ??= self::activeProvider();
 
         if ($provider === 'steadfast') {
-            $apiKey = setting('steadfast_api_key') ?: config('services.steadfast.api_key', '');
-            $secretKey = setting('steadfast_secret_key') ?: config('services.steadfast.secret_key', '');
+            $apiKey    = trim((string) (setting('steadfast_api_key') ?: config('services.steadfast.api_key', '')));
+            $secretKey = trim((string) (setting('steadfast_secret_key') ?: config('services.steadfast.secret_key', '')));
 
-            return ! empty($apiKey) && ! empty($secretKey);
+            return $apiKey !== '' && $secretKey !== '';
         }
 
         return ! empty(setting('fog_bdcourier_api_key', ''));

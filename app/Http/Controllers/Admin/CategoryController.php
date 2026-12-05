@@ -6,6 +6,7 @@ use Inertia\Inertia;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\CategoryIconResolver;
 use App\Support\PublicUploader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -13,10 +14,56 @@ use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $query = Category::with('parent')->withCount('products');
+
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('slug', 'like', "%{$search}%");
+            });
+        }
+
+        $parentId = (string) $request->input('parent_id', '');
+        if ($parentId === 'root') {
+            $query->whereNull('parent_id');
+        } elseif ($parentId !== '') {
+            $query->where('parent_id', (int) $parentId);
+        }
+
+        $status = (string) $request->input('status', '');
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'hidden') {
+            $query->where('is_active', false);
+        }
+
+        $sort = (string) $request->input('sort', 'position_asc');
+        match ($sort) {
+            'position_desc' => $query->orderByDesc('position')->orderBy('id'),
+            'name_asc'      => $query->orderBy('name')->orderBy('id'),
+            'name_desc'     => $query->orderByDesc('name')->orderBy('id'),
+            'products_desc' => $query->orderByDesc('products_count')->orderBy('name'),
+            'newest'        => $query->orderByDesc('id'),
+            default         => $query->orderBy('position')->orderBy('id'),
+        };
+
         return Inertia::render('Admin/Categories/Index', [
-            'categories' => Category::with('parent')->withCount('products')->orderBy('position')->get(),
+            'categories' => $query->paginate(50)->withQueryString(),
+            'filters'    => [
+                'search'    => $search,
+                'parent_id' => $parentId,
+                'status'    => $status,
+                'sort'      => $sort,
+            ],
+            'parents'    => Category::query()
+                ->where(function ($q) {
+                    $q->whereNull('parent_id')->orWhereHas('children');
+                })
+                ->orderBy('name')
+                ->get(['id', 'name']),
         ]);
     }
 
@@ -34,6 +81,12 @@ class CategoryController extends Controller
         $data = $this->sanitizeCategoryData($data);
         $data['slug'] = $this->uniqueSlug(($data['slug'] ?? '') ?: $data['name']);
         $data['is_active'] = $request->boolean('is_active');
+        if (empty($data['icon'])) {
+            $parentIcon = ! empty($data['parent_id'])
+                ? Category::where('id', $data['parent_id'])->value('icon')
+                : null;
+            $data['icon'] = CategoryIconResolver::resolve($data['name'], $parentIcon, $data['slug']);
+        }
         $this->handleImage($request, $data);
 
         Category::create($data);
@@ -83,12 +136,14 @@ class CategoryController extends Controller
 
         if ($data['bulk_action'] === 'activate') {
             Category::whereIn('id', $ids)->update(['is_active' => true]);
+            Category::forgetStorefrontCache();
 
             return back()->with('status', "{$count} categor" . ($count === 1 ? 'y' : 'ies') . ' set to Active.');
         }
 
         if ($data['bulk_action'] === 'deactivate') {
             Category::whereIn('id', $ids)->update(['is_active' => false]);
+            Category::forgetStorefrontCache();
 
             return back()->with('status', "{$count} categor" . ($count === 1 ? 'y' : 'ies') . ' set to Hidden.');
         }
@@ -179,5 +234,17 @@ class CategoryController extends Controller
         }
 
         return $slug;
+    }
+
+    public function toggle(Category $category)
+    {
+        $category->update(['is_active' => ! $category->is_active]);
+
+        return back()->with(
+            'status',
+            $category->is_active
+                ? 'Category activated successfully.'
+                : 'Category deactivated successfully.'
+        );
     }
 }

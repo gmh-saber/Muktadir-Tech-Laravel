@@ -58,14 +58,16 @@ class FakeOrderGuardController extends Controller
         }
 
         $guard  = FraudGuardFactory::make($provider);
-        $result = $guard->check($request->input('phone'));
+        $result = $guard instanceof \App\Services\SteadfastFraudGuardService
+            ? $guard->check($request->input('phone'), fresh: true)
+            : $guard->check($request->input('phone'));
 
         if (! $result) {
             return response()->json(['error' => 'Could not reach Fraud API. Check your configuration or try again.'], 422);
         }
 
         if (isset($result['error'])) {
-            return response()->json(['error' => $result['error']], 429);
+            return response()->json(['error' => $result['error']], (int) ($result['http_status'] ?? 429));
         }
 
         return response()->json($guard->normalizeForFrontend($result));

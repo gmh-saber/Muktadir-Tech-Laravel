@@ -120,6 +120,10 @@
       <div class="section-feedback hidden text-sm rounded-lg px-3 py-2"></div>
       <p class="text-sm text-gray-500">Promo bar, homepage blocks, brands marquee, and shop copy. Flash Sale products and countdown are managed under <a href="{{ route('admin.flash-sale.index') }}" class="text-brand-700 font-semibold hover:underline">Flash Sale</a>.</p>
 
+      <label class="flex items-center gap-2 text-sm text-ink cursor-pointer">
+        <input type="checkbox" name="header_promo_enabled" value="1" @checked(($settings['header_promo_enabled'] ?? '1') !== '0') />
+        <span>Show announcement bar above navbar</span>
+      </label>
       <div><label class="lbl">Header promo text</label><input name="header_promo_text" class="inp" value="{{ $settings['header_promo_text'] ?? '' }}" placeholder="Buy one get one free on your first order" /></div>
       <div><label class="lbl">Header promo link</label><input name="header_promo_link" class="inp" value="{{ $settings['header_promo_link'] ?? '' }}" placeholder="/shop or full URL" /></div>
       <div><label class="lbl">Shop page subtitle</label><input name="shop_subtitle" class="inp" value="{{ $settings['shop_subtitle'] ?? '' }}" /></div>

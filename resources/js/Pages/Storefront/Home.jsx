@@ -1,8 +1,8 @@
 import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import { useEffect, useRef, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import ProductCard from '@/Components/Storefront/ProductCard';
-import { imageUrl } from '@/lib/utils';
+import { imageUrl, isCdnCorsImage } from '@/lib/utils';
 function RenderFeatureIcon({ icon, sizeClass = "h-5 w-5" }) {
   if (!icon) {
     return (
@@ -122,7 +122,9 @@ export default function HomePage({
 
   return (
     <StorefrontLayout>
-      <Head title="" />
+      {heroBanners?.length > 0 && (
+        <h1 className="sr-only">{app?.name || 'Projoss'} — Online Shopping Marketplace</h1>
+      )}
       
       {/* Hero Section */}
       <section className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-6 min-w-0">
@@ -145,18 +147,29 @@ export default function HomePage({
                 style={{ transform: `translateX(-${activeSlide * 100}%)` }}
               >
                  {heroBanners?.length > 0 ? (
-                   heroBanners.map((banner, index) => (
+                   heroBanners.map((banner, index) => {
+                     const isFirstSlide = index === 0;
+                     const slideSrc = banner.image ? imageUrl(banner.image, banner.title || 'Banner', { size: 1200 }) : null;
+                     const slideCors = slideSrc ? isCdnCorsImage(slideSrc) : false;
+                     return (
                      <div key={banner.id || index} className="w-full shrink-0 h-full relative">
                        <a 
                          href={banner.link_url || '/shop'} 
                          className="block w-full h-full relative"
                          title={banner.title || 'Banner'}
                        >
-                         {banner.image ? (
+                         {slideSrc ? (
                            <img 
-                             src={imageUrl(banner.image)} 
+                             src={slideSrc}
+                             width="1000"
+                             height="400"
+                             loading={isFirstSlide ? 'eager' : 'lazy'}
+                             fetchPriority={isFirstSlide ? 'high' : 'low'}
+                             decoding="async"
+                             crossOrigin={slideCors ? 'anonymous' : undefined}
+                             referrerPolicy={slideCors ? 'no-referrer' : undefined}
                              className="w-full h-full object-cover object-center pointer-events-none select-none" 
-                             alt={banner.title || 'Slide'} 
+                             alt={banner.title || `Featured banner ${index + 1}`} 
                            />
                          ) : (
                            <div className="w-full h-full bg-gradient-to-r from-[#f15a24] to-[#f37c4f] flex items-center justify-center p-6 text-white text-center">
@@ -164,13 +177,14 @@ export default function HomePage({
                            </div>
                          )}
                          {banner.badge && (
-                           <span className="absolute top-3.5 left-3.5 bg-[#f15a24] text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+                           <span style={{ backgroundColor: 'var(--brand-primary-contrast, #9f490e)' }} className="absolute top-3.5 left-3.5 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
                              {banner.badge}
                            </span>
                          )}
                        </a>
                      </div>
-                   ))
+                     );
+                   })
                  ) : (
                    <div className="w-full h-full flex items-center justify-center p-8 sm:p-12 text-center bg-gray-100 text-gray-500 shrink-0">
                      <div>
@@ -204,20 +218,22 @@ export default function HomePage({
                     <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
                   </button>
                   
-                  {/* Dynamic Slide Dots */}
-                  <div className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-20 bg-black/25 backdrop-blur-xs px-2.5 py-1 rounded-full">
+                  {/* Dynamic Slide Dots (>= 24x24px accessible touch target wrapper with inner visual pill) */}
+                  <div className="absolute bottom-2.5 sm:bottom-3.5 left-1/2 -translate-x-1/2 flex items-center gap-1 z-20 bg-black/35 backdrop-blur-xs px-1.5 py-0.5 rounded-full">
                     {heroBanners.map((_, i) => (
                       <button
                         key={i}
                         type="button"
                         onClick={() => scrollToSlide(i)}
-                        className={`transition-all rounded-full cursor-pointer ${
-                          i === activeSlide 
-                            ? 'w-5 sm:w-6 h-2 bg-[#f15a24] shadow-xs' 
-                            : 'w-2 h-2 bg-white/70 hover:bg-white'
-                        }`}
+                        className="min-w-6 min-h-6 px-1 flex items-center justify-center rounded-full cursor-pointer"
                         aria-label={`Go to slide ${i + 1}`}
-                      />
+                      >
+                        <span className={`block transition-all rounded-full ${
+                          i === activeSlide 
+                            ? 'w-5 h-2 bg-[#f15a24] shadow-xs' 
+                            : 'w-2 h-2 bg-white/80 hover:bg-white'
+                        }`} />
+                      </button>
                     ))}
                   </div>
                 </>
@@ -234,7 +250,11 @@ export default function HomePage({
                 >
                   {heroSideBanner.image ? (
                     <img 
-                      src={imageUrl(heroSideBanner.image)} 
+                      src={imageUrl(heroSideBanner.image, heroSideBanner.title || 'Offer', { size: 600 })}
+                      width="400"
+                      height="420"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500" 
                       alt={heroSideBanner.title || 'Offer'} 
                     />
@@ -267,7 +287,7 @@ export default function HomePage({
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-bold leading-tight truncate text-gray-800">{feature.title}</p>
-                    {feature.subtitle && <p className="text-xs text-gray-500 truncate mt-0.5">{feature.subtitle}</p>}
+                    {feature.subtitle && <p className="text-xs text-gray-600 truncate mt-0.5">{feature.subtitle}</p>}
                   </div>
                 </div>
               ))}
@@ -285,7 +305,7 @@ export default function HomePage({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold leading-snug truncate text-gray-800">{feature.title}</p>
-                  {feature.subtitle && <p className="text-[11px] text-gray-500 truncate">{feature.subtitle}</p>}
+                  {feature.subtitle && <p className="text-[11px] text-gray-600 truncate">{feature.subtitle}</p>}
                 </div>
               </div>
             ))}
@@ -307,10 +327,14 @@ export default function HomePage({
                 <Link key={cat.id} href={`/category/${cat.slug}`} className="group/item flex flex-col items-center text-center shrink-0 w-24 sm:w-32 snap-start">
                   <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-[24px] bg-white shadow-sm border border-gray-100 overflow-hidden group-hover/item:shadow-lg group-hover/item:border-[#f15a24]/30 transition-all duration-300 group-hover/item:-translate-y-1 flex items-center justify-center p-3">
                     {cat.image ? (
-                       <img src={imageUrl(cat.image)} alt={cat.name} className="w-full h-full object-contain" />
+                       <img src={imageUrl(cat.image, cat.name, { size: 400 })} alt={cat.name} width="128" height="128" loading="lazy" decoding="async" className="w-full h-full object-contain" />
                     ) : (
-                       <div className="w-full h-full flex items-center justify-center text-3xl sm:text-4xl bg-gray-50 text-gray-300 rounded-xl group-hover/item:text-[#f15a24] transition-colors">
-                         {cat.icon ? <span dangerouslySetInnerHTML={{__html: cat.icon}} className="flex items-center justify-center w-10 h-10"/> : '📦'}
+                       <div className="w-full h-full flex items-center justify-center text-3xl sm:text-4xl bg-gray-50 text-gray-600 rounded-xl group-hover/item:text-[#f15a24] transition-colors">
+                         {cat.icon ? (
+                           String(cat.icon).trim().startsWith('<')
+                             ? <span dangerouslySetInnerHTML={{__html: cat.icon}} className="flex items-center justify-center w-10 h-10"/>
+                             : <span aria-hidden="true" className="leading-none">{cat.icon}</span>
+                         ) : '📦'}
                        </div>
                     )}
                   </div>
@@ -372,7 +396,11 @@ export default function HomePage({
               >
                 {banner.image ? (
                   <img 
-                    src={imageUrl(banner.image)} 
+                    src={imageUrl(banner.image, banner.title || 'Banner', { size: 1200 })}
+                    width="1200"
+                    height="400"
+                    loading="lazy"
+                    decoding="async"
                     alt={banner.title || 'Banner'} 
                     className="w-full h-auto object-cover max-h-[400px] group-hover:scale-[1.02] transition-transform duration-500"
                   />

@@ -19,8 +19,9 @@ class ShopController extends Controller
     ) {
         $query = Product::published()->with('images', 'category')->withExists('variants');
 
-        if ($category) {
-            $query->where('category_id', $category->id);
+        $categoryIds = $category ? $category->selfAndDescendantIds() : null;
+        if ($categoryIds !== null) {
+            $query->whereIn('category_id', $categoryIds);
         }
 
         if ($term = trim((string) $request->input('q'))) {
@@ -96,22 +97,19 @@ class ShopController extends Controller
         $priceCeiling = max(5000, (int) (ceil(max($priceCeiling, 5000) / 50) * 50));
 
         $brands = Product::published()
-            ->when($category, fn ($q) => $q->where('category_id', $category->id))
+            ->when($categoryIds, fn ($q) => $q->whereIn('category_id', $categoryIds))
             ->whereNotNull('brand')
             ->where('brand', '!=', '')
             ->orderBy('brand')
             ->distinct()
             ->pluck('brand');
 
-        $categories = Category::where('is_active', true)
-            ->withCount(['products' => fn ($q) => $q->published()])
-            ->orderBy('position')
-            ->get();
+        $shopCategories = Category::storefrontSidebarCategories($category);
 
         return Inertia::render('Storefront/Shop', [
             'products'         => $products,
             'activeCategory'   => $category,
-            'categories'       => $categories,
+            'shopCategories'   => $shopCategories,
             'allProductsCount' => Product::published()->count(),
             'brands'           => $brands,
             'sort'             => $request->input('sort'),

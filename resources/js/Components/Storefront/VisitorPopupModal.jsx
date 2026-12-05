@@ -48,9 +48,9 @@ export default function VisitorPopupModal({ popup }) {
   if (!isOpen) return null;
 
   const hasImage = !!popup.image;
-  const hasTitle = !!popup.title;
-  const hasText = !!popup.text;
-  const hasButton = !!popup.btn_label;
+  const hasTitle = Boolean(popup.title);
+  const hasText = Boolean(popup.text);
+  const hasButton = Boolean(popup.btn_label);
   const destination = popup.link || '';
   const isExternal = destination.startsWith('http');
 
@@ -58,6 +58,8 @@ export default function VisitorPopupModal({ popup }) {
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={hasTitle ? 'visitor-popup-title' : undefined}
+      aria-label={!hasTitle ? (popup.btn_label || 'Store Announcement') : undefined}
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ${
         animating ? 'opacity-100' : 'opacity-0'
       }`}
@@ -86,21 +88,21 @@ export default function VisitorPopupModal({ popup }) {
           </svg>
         </button>
 
-        {/* Optional Image Banner */}
+        {/* Optional Image Banner — fixed height container prevents CLS when image decodes */}
         {hasImage && (
-          <div className="relative w-full bg-gray-50 max-h-56 overflow-hidden flex items-center justify-center border-b border-gray-100">
+          <div className="relative w-full h-56 bg-gray-50 overflow-hidden flex items-center justify-center border-b border-gray-100">
             {destination ? (
               isExternal ? (
-                <a href={destination} target="_blank" rel="noopener noreferrer" onClick={handleClose} className="block w-full">
-                  <img src={popup.image} alt={popup.title || 'Special Notice'} className="w-full h-auto object-cover max-h-56 hover:opacity-95 transition-opacity" />
+                <a href={destination} target="_blank" rel="noopener noreferrer" onClick={handleClose} className="block w-full h-full">
+                  <img src={popup.image} alt={popup.title || 'Special Notice'} width="640" height="640" decoding="async" className="w-full h-full object-cover hover:opacity-95 transition-opacity" />
                 </a>
               ) : (
-                <Link href={destination} onClick={handleClose} className="block w-full">
-                  <img src={popup.image} alt={popup.title || 'Special Notice'} className="w-full h-auto object-cover max-h-56 hover:opacity-95 transition-opacity" />
+                <Link href={destination} onClick={handleClose} className="block w-full h-full">
+                  <img src={popup.image} alt={popup.title || 'Special Notice'} width="640" height="640" decoding="async" className="w-full h-full object-cover hover:opacity-95 transition-opacity" />
                 </Link>
               )
             ) : (
-              <img src={popup.image} alt={popup.title || 'Special Notice'} className="w-full h-auto object-cover max-h-56" />
+              <img src={popup.image} alt={popup.title || 'Special Notice'} width="640" height="640" decoding="async" className="w-full h-full object-cover" />
             )}
           </div>
         )}
@@ -108,7 +110,7 @@ export default function VisitorPopupModal({ popup }) {
         {/* Text Content */}
         <div className="p-6 text-center space-y-3">
           {hasTitle && (
-            <h2 className="text-lg sm:text-xl font-black text-gray-900 leading-tight">
+            <h2 id="visitor-popup-title" className="text-lg sm:text-xl font-black text-gray-900 leading-tight">
               {popup.title}
             </h2>
           )}
@@ -157,7 +159,7 @@ export default function VisitorPopupModal({ popup }) {
           <button
             type="button"
             onClick={handleClose}
-            className="text-[11px] font-medium text-gray-400 hover:text-gray-600 underline pt-1 transition-colors"
+            className="text-xs font-medium text-gray-600 hover:text-gray-900 underline pt-1 transition-colors"
           >
             Don&apos;t show again
           </button>

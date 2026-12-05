@@ -6,7 +6,7 @@ export default function Brands({ brands = [] }) {
     <StorefrontLayout title="All Brands — Official Store Partners">
       <Head title="Featured Brands — Projoss Marketplace" />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-orange-50 text-[var(--brand-primary,#f97316)] border border-orange-200/50">
             Verified Partners
@@ -58,7 +58,7 @@ export default function Brands({ brands = [] }) {
             </Link>
           </div>
         )}
-      </main>
+      </div>
     </StorefrontLayout>
   );
 }

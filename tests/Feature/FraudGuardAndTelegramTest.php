@@ -328,4 +328,135 @@ class FraudGuardAndTelegramTest extends TestCase
                 'risk_label' => 'Trusted',
             ]);
     }
+
+    #[Test]
+    public function steadfast_handles_scoring_disabled_ratio_payload_and_volume_bands(): void
+    {
+        Setting::put('steadfast_api_key', 'sf-key');
+        Setting::put('steadfast_secret_key', 'sf-secret');
+        Setting::put('fog_provider', 'steadfast');
+        Setting::put('fog_steadfast_min_score', '60');
+        Setting::put('fog_steadfast_block_risk_levels', 'danger,high');
+
+        Http::fake([
+            'portal.packzy.com/api/v1/fraud_check/score/01796465633' => Http::response([
+                'status'             => 200,
+                'phone'              => '01796465633',
+                'score'              => null,
+                'level'              => null,
+                'reasons'            => [],
+                'scoring_disabled'   => true,
+                'doubtful_reports'   => false,
+                'total_reports'      => 0,
+                'delivery_ratio'     => 100,
+                'cancellation_ratio' => 0,
+                'return_ratio'       => 0,
+                'volume_band'        => 'medium',
+                'volume_range'       => '7',
+                'delivered_count'    => null,
+                'cancelled_count'    => null,
+                'fraud_categories'   => [],
+            ], 200),
+            'portal.packzy.com/api/v1/fraud_check/score/01911223344' => Http::response([
+                'status'             => 200,
+                'phone'              => '01911223344',
+                'score'              => null,
+                'level'              => null,
+                'reasons'            => [],
+                'scoring_disabled'   => true,
+                'doubtful_reports'   => true,
+                'total_reports'      => 2,
+                'delivery_ratio'     => 45,
+                'cancellation_ratio' => 40,
+                'return_ratio'       => 15,
+                'volume_band'        => 'high',
+                'volume_range'       => '20+',
+                'delivered_count'    => null,
+                'cancelled_count'    => null,
+                'fraud_categories'   => ['fake_order'],
+            ], 200),
+            'portal.packzy.com/api/v1/fraud_check/score/01300000000' => Http::response([
+                'status'             => 200,
+                'phone'              => '01300000000',
+                'score'              => null,
+                'level'              => null,
+                'reasons'            => [],
+                'scoring_disabled'   => true,
+                'doubtful_reports'   => false,
+                'total_reports'      => 0,
+                'delivery_ratio'     => 0,
+                'cancellation_ratio' => 0,
+                'return_ratio'       => 0,
+                'volume_band'        => 'none',
+                'volume_range'       => '0',
+                'delivered_count'    => null,
+                'cancelled_count'    => null,
+                'fraud_categories'   => [],
+            ], 200),
+        ]);
+
+        $service = new SteadfastFraudGuardService();
+
+        // 1. Healthy customer with +88 prefix & hyphens normalized cleanly
+        $good = $service->check('+8801796-465633');
+        $normGood = $service->normalizeForFrontend($good);
+
+        $this->assertSame('safe', $normGood['risk_level']);
+        $this->assertSame('Safe', $normGood['risk_label']);
+        $this->assertSame(100, $normGood['score']);
+        $this->assertSame('Delivery Ratio', $normGood['metrics'][0]['label']);
+        $this->assertSame('100%', $normGood['metrics'][0]['value']);
+        $this->assertSame('Medium (~7)', $normGood['metrics'][2]['value']);
+        $this->assertNotEmpty($normGood['steadfast_reasons']);
+        $this->assertFalse($service->shouldBlock($good));
+        $this->assertFalse($service->isFlagged($good));
+
+        // 2. Repeated check uses cache (still only 1 HTTP call for 01796465633)
+        $service->check('01796465633');
+        Http::assertSentCount(1);
+
+        // 3. Risky customer with reports & fraud_categories
+        $risky = $service->check('01911223344');
+        $normRisky = $service->normalizeForFrontend($risky);
+
+        $this->assertSame('danger', $normRisky['risk_level']);
+        $this->assertTrue($service->shouldBlock($risky));
+        $this->assertTrue($service->isFlagged($risky));
+        $this->assertStringContainsString('45% delivery ratio', (string) $service->getFlagReason($risky));
+        $this->assertCount(3, $normRisky['reports']);
+
+        // 4. Customer with zero parcel history fails open as No History
+        $newCustomer = $service->check('01300000000');
+        $normNew = $service->normalizeForFrontend($newCustomer);
+
+        $this->assertSame('unknown', $normNew['risk_level']);
+        $this->assertSame('No History', $normNew['risk_label']);
+        $this->assertNull($normNew['score']);
+        $this->assertFalse($service->shouldBlock($newCustomer));
+        $this->assertFalse($service->isFlagged($newCustomer));
+    }
+
+    #[Test]
+    public function steadfast_surfaces_401_auth_errors_without_retry_loops(): void
+    {
+        Setting::put('fog_provider', 'steadfast');
+        Setting::put('steadfast_api_key', 'bad-key');
+        Setting::put('steadfast_secret_key', 'bad-secret');
+
+        Http::fake([
+            'portal.packzy.com/api/v1/fraud_check/score/*' => Http::response(['message' => 'Unauthorized'], 401),
+        ]);
+
+        $this->actingAsAdmin()
+            ->postJson('/admin/fake-order-guard/check-phone', [
+                'phone'    => '01796465633',
+                'provider' => 'steadfast',
+            ])
+            ->assertStatus(422)
+            ->assertJsonFragment([
+                'error' => 'Steadfast API authentication failed (HTTP 401). Verify your Api-Key and Secret-Key in Courier APIs settings.',
+            ]);
+
+        Http::assertSentCount(1);
+    }
 }

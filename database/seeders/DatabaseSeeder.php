@@ -162,9 +162,9 @@ class DatabaseSeeder extends Seeder
         $data = [
             ['Electronics', "\u{1F4F1}", 'Phones, laptops, gadgets and more.'],
             ['Fashion', "\u{1F457}", 'Clothing, shoes and accessories for everyone.'],
-            ['Home & Living', '', 'Furniture, decor and home essentials.'],
+            ['Home & Living', "\u{1F6CB}", 'Furniture, decor and home essentials.'],
             ['Health & Beauty', "\u{1F484}", 'Skincare, makeup and wellness products.'],
-            ['Babies & Toys', '', 'Toys, baby care and kids essentials.'],
+            ['Babies & Toys', "\u{1F9F8}", 'Toys, baby care and kids essentials.'],
             ['Groceries', "\u{1F6D2}", 'Everyday pantry and household staples.'],
             ['Sports', "\u{26BD}", 'Sports gear, outdoor and fitness.'],
             ['Automotive', "\u{1F697}", 'Car accessories and auto care.'],

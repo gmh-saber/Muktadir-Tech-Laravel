@@ -49,7 +49,7 @@ export default function Blog() {
     <StorefrontLayout title="Stories, Trends & Buying Guides">
       <Head title="Blog & Stories — Projoss Marketplace" />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-orange-50 text-[var(--brand-primary,#f97316)] border border-orange-200/50">
@@ -149,7 +149,7 @@ export default function Blog() {
             </article>
           ))}
         </div>
-      </main>
+      </div>
     </StorefrontLayout>
   );
 }

@@ -15,10 +15,7 @@ class HomeController extends Controller
     {
         $withImages = fn ($q) => $q->published()->with('images', 'category')->withExists('variants');
 
-        $categories = Category::where('is_active', true)
-            ->withCount(['products' => fn ($q) => $q->published()])
-            ->orderBy('position')
-            ->get();
+        $categories = Category::storefrontNavRoots();
 
         $banners = fn (string $placement) => Banner::active()
             ->placement($placement)
@@ -40,10 +37,22 @@ class HomeController extends Controller
             return $flagged;
         };
 
+        $mapBanner = static function (?Banner $banner): ?Banner {
+            if ($banner && $banner->image) {
+                $banner->setAttribute('image', optimized_upload_path($banner->image));
+            }
+
+            return $banner;
+        };
+
+        $heroBanners = $banners('hero')->get()->map($mapBanner);
+        $heroSideBanner = $mapBanner($banners('hero_side')->first());
+        $middleBanners = $banners('middle')->get()->map($mapBanner);
+
         return Inertia::render('Storefront/Home', [
-            'heroBanners'     => $banners('hero')->get(),
-            'heroSideBanner'  => $banners('hero_side')->first(),
-            'middleBanners'   => $banners('middle')->get(),
+            'heroBanners'     => $heroBanners,
+            'heroSideBanner'  => $heroSideBanner,
+            'middleBanners'   => $middleBanners,
             'features'        => Feature::where('is_active', true)->orderBy('position')->get(),
             'featuredCategories' => $categories,
             'coupons'         => Coupon::query()

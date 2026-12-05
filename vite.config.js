@@ -22,6 +22,19 @@ export default defineConfig({
             '@': resolve(__dirname, 'resources/js'),
         },
     },
+    build: {
+        target: 'es2022',
+        cssCodeSplit: true,
+        rolldownOptions: {
+            output: {
+                manualChunks(id) {
+                    if (/[\\/]node_modules[\\/](react|react-dom|scheduler|@inertiajs)[\\/]/.test(id)) {
+                        return 'vendor-framework';
+                    }
+                },
+            },
+        },
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

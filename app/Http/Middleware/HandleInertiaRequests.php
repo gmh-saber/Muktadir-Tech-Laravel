@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
                 'has_custom_logo' => has_custom_logo(),
                 'favicon_url'     => favicon_url(),
                 'currency_symbol' => setting('currency_symbol', '৳'),
+                'meta_description' => setting('default_meta_description', site_name() . ' — flash deals, vouchers, and quality products delivered nationwide.'),
                 'footer_text'     => setting('footer_text', 'Your one-stop marketplace for quality products at great prices. We deliver the best items directly to your doorstep with care.'),
                 'header_template' => setting('header_template', 'modern_tabbed'),
                 'header_nav_bg'   => setting('header_nav_bg', ''),
@@ -146,21 +147,16 @@ class HandleInertiaRequests extends Middleware
             'cartCount' => fn () => $isAdmin ? 0 : $cartService->count(),
             'cartItems' => fn () => $isAdmin ? collect() : $cartService->items(),
             'cartSubtotal' => fn () => $isAdmin ? 0.0 : $cartService->subtotal(),
-            'categories' => fn () => $isAdmin ? [] : \App\Models\Category::whereNull('parent_id')
-                ->with(['children' => fn($q) => $q->where('is_active', true)->select('id', 'name', 'slug', 'parent_id', 'icon', 'image')])
-                ->where('is_active', true)
-                ->orderBy('position')
-                ->get(['id', 'name', 'slug', 'parent_id', 'icon', 'image'])
-                ->values()
-                ->toArray(),
+            'categories' => fn () => $isAdmin ? [] : \App\Models\Category::storefrontNavRoots(),
             'hasFlashSale' => fn () => $isAdmin ? false : \App\Models\Product::published()->where('is_flash_sale', true)->exists(),
-            'promoText' => fn () => $isAdmin ? '' : setting('header_promo_text', ''),
-            'promoLink' => fn () => $isAdmin ? '' : setting('header_promo_link', ''),
+            'promoEnabled' => fn () => $isAdmin ? false : (setting('header_promo_enabled', '1') !== '0' && trim((string) setting('header_promo_text', '')) !== ''),
+            'promoText' => fn () => $isAdmin ? '' : trim((string) setting('header_promo_text', '')),
+            'promoLink' => fn () => $isAdmin ? '' : trim((string) setting('header_promo_link', '')),
             'popup' => fn () => $isAdmin ? ['enabled' => false] : [
                 'enabled'       => setting('popup_enabled', '0') === '1',
                 'title'         => setting('popup_title', ''),
                 'text'          => setting('popup_text', ''),
-                'image'         => setting('popup_image') ? (str_starts_with(setting('popup_image'), 'http') ? setting('popup_image') : asset(setting('popup_image'))) : '',
+                'image'         => setting('popup_image') ? (str_starts_with(setting('popup_image'), 'http') ? setting('popup_image') : asset(optimized_upload_path(setting('popup_image')))) : '',
                 'link'          => setting('popup_link', ''),
                 'delay_seconds' => (int) setting('popup_delay_seconds', '3'),
                 'btn_label'     => setting('popup_btn_label', 'Shop Now'),

@@ -1,6 +1,6 @@
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, useForm, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { fileToBase64 } from '@/lib/utils';
 import {
   ADMIN_THEME_PRESETS,
@@ -34,6 +34,43 @@ export default function Settings({ settings }) {
     }
     return 'brand';
   });
+  const tabsNavRef = useRef(null);
+
+  const selectTab = (tabId) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined') {
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('tab', tabId);
+        window.history.replaceState(window.history.state, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+      } catch {
+        // Ignore history errors
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const tab = new URLSearchParams(window.location.search).get('tab') || 'brand';
+      setActiveTab(tab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useLayoutEffect(() => {
+    const container = tabsNavRef.current;
+    if (!container) return;
+    const activeBtn = container.querySelector('[data-settings-tab-active="true"]');
+    if (!activeBtn) return;
+    const cRect = container.getBoundingClientRect();
+    const bRect = activeBtn.getBoundingClientRect();
+    if (cRect.height > 0 && (bRect.top < cRect.top + 8 || bRect.bottom > cRect.bottom - 8)) {
+      const targetTop = container.scrollTop + (bRect.top - cRect.top) - (cRect.height - bRect.height) / 2;
+      const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      container.scrollTop = Math.max(0, Math.min(maxTop, Math.round(targetTop)));
+    }
+  }, [activeTab]);
   const [testEmail, setTestEmail] = useState('');
   const [testingMail, setTestingMail] = useState(false);
   const [mailTestResult, setMailTestResult] = useState(null);
@@ -69,6 +106,7 @@ export default function Settings({ settings }) {
     
     // Homepage
     show_brands_marquee: settings.show_brands_marquee === '1', brands_marquee: settings.brands_marquee || '',
+    header_promo_enabled: settings.header_promo_enabled !== '0',
     header_promo_text: settings.header_promo_text || '', header_promo_link: settings.header_promo_link || '', shop_subtitle: settings.shop_subtitle || '',
     deal_ends_at: settings.deal_ends_at ? settings.deal_ends_at.slice(0, 16) : '', delivery_eta_text: settings.delivery_eta_text || '',
     homepage_tab_count: settings.homepage_tab_count || '4', home_categories_title: settings.home_categories_title || '', home_hot_deal_title: settings.home_hot_deal_title || '',
@@ -525,7 +563,7 @@ export default function Settings({ settings }) {
         <div className="flex flex-col md:flex-row gap-6">
           {/* Sidebar Tabs */}
           <div className="w-full md:w-64 shrink-0">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden sticky top-20">
+            <div ref={tabsNavRef} className="bg-white rounded-2xl shadow-sm border border-gray-100 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
               <nav className="flex flex-col p-2 space-y-1">
                 {tabs.map(t => (
                   t.href ? (
@@ -536,7 +574,8 @@ export default function Settings({ settings }) {
                       <span className="ml-auto text-xs text-orange-500">&rarr;</span>
                     </a>
                   ) : (
-                    <button key={t.id} onClick={() => setActiveTab(t.id)}
+                    <button key={t.id} type="button" onClick={() => selectTab(t.id)}
+                      data-settings-tab-active={activeTab === t.id ? 'true' : undefined}
                       className={`flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium rounded-xl text-left transition-colors ${activeTab === t.id ? 'bg-orange-50 text-orange-600' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'}`}>
                       <span className={`flex-shrink-0 ${activeTab === t.id ? 'text-orange-500' : 'text-gray-400'}`}>{t.icon}</span>
                       {t.label}
@@ -1663,11 +1702,38 @@ export default function Settings({ settings }) {
                 {/* Announcement Bar */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-gray-50">
-                    <h3 className="font-bold text-gray-900"><svg className="w-4 h-4 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg> Announcement Bar</h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold text-gray-900 flex items-center gap-2"><svg className="w-4 h-4 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg> Announcement Bar</h3>
+                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                        data.header_promo_enabled && String(data.header_promo_text || '').trim() !== ''
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}>
+                        {data.header_promo_enabled
+                          ? (String(data.header_promo_text || '').trim() !== '' ? 'Visible' : 'Hidden (Empty Text)')
+                          : 'Disabled'}
+                      </span>
+                    </div>
                     <a href="/" target="_blank" rel="noreferrer" className="text-xs text-orange-500 hover:underline">Preview ↗</a>
                   </div>
-                  <p className="text-xs text-gray-400">The promo bar shown at the very top of every page.</p>
-                  <div className="grid grid-cols-2 gap-4">
+
+                  <div className="bg-gray-50/70 border border-gray-100 rounded-xl p-4 flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      id="header_promo_enabled"
+                      checked={Boolean(data.header_promo_enabled)}
+                      onChange={e => setData('header_promo_enabled', e.target.checked)}
+                      className={`${checkboxClass} mt-0.5`}
+                    />
+                    <label htmlFor="header_promo_enabled" className="text-sm font-medium text-gray-800 cursor-pointer select-none">
+                      <div>Show Announcement Bar above navbar</div>
+                      <p className="text-xs text-gray-500 font-normal mt-0.5">
+                        Turn off to completely hide the top bar, or leave promo text blank when no announcement is needed.
+                      </p>
+                    </label>
+                  </div>
+
+                  <div className={`grid grid-cols-2 gap-4 transition-opacity ${!data.header_promo_enabled ? 'opacity-60' : ''}`}>
                     <Field label="Promo Text" error={errors.header_promo_text}>
                       <input value={data.header_promo_text} onChange={e => setData('header_promo_text', e.target.value)} className={inputClass} placeholder="e.g. Free shipping on orders over ৳500!" />
                     </Field>

@@ -326,6 +326,81 @@ if (! function_exists('site_name')) {
     }
 }
 
+if (! function_exists('optimized_upload_path')) {
+    /**
+     * Resolve a local uploads/ path to its pre-optimized WebP derivative under uploads/_opt/
+     * when present and not older than the original file.
+     */
+    function optimized_upload_path(string $path): string
+    {
+        $trimmed = trim($path);
+        if ($trimmed === '' || str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            return $path;
+        }
+
+        $leadingSlash = str_starts_with($trimmed, '/');
+        $relative = ltrim($trimmed, '/');
+        if (! str_starts_with($relative, 'uploads/') || str_starts_with($relative, 'uploads/_opt/')) {
+            return $path;
+        }
+
+        $subPath = substr($relative, strlen('uploads/'));
+        $dotPos = strrpos($subPath, '.');
+        $optSub = ($dotPos !== false ? substr($subPath, 0, $dotPos) : $subPath) . '.webp';
+        $optRelative = 'uploads/_opt/' . $optSub;
+        $optFull = public_path($optRelative);
+
+        if (is_file($optFull) && filesize($optFull) > 0) {
+            $origFull = public_path($relative);
+            if (! is_file($origFull) || filemtime($optFull) >= filemtime($origFull)) {
+                return ($leadingSlash ? '/' : '') . $optRelative;
+            }
+        }
+
+        return $path;
+    }
+}
+
+if (! function_exists('optimized_image_url')) {
+    /**
+     * Resolve any local or external product/banner image path into an optimized full URL
+     * suitable for <img src> and <link rel="preload" as="image">.
+     */
+    function optimized_image_url(?string $path, int $cdnWidth = 400): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            $host = strtolower((string) parse_url($path, PHP_URL_HOST));
+            if (
+                in_array($host, ['static-01.daraz.com.bd'], true)
+                || str_ends_with($host, '.slatic.net')
+            ) {
+                $clean = strtok($path, '?');
+                if (
+                    preg_match('/\.(jpe?g|png)$/i', $clean)
+                    && ! preg_match('/_\d+x\d+/i', $clean)
+                ) {
+                    return "{$clean}_{$cdnWidth}x{$cdnWidth}q80.jpg_.webp";
+                }
+            }
+
+            return $path;
+        }
+
+        $opt = optimized_upload_path($path);
+        $relative = ltrim($opt, '/');
+        if (str_starts_with($relative, 'uploads/')) {
+            return asset($relative);
+        }
+
+        return asset('storage/' . $relative);
+    }
+}
+
 if (! function_exists('branding_asset_url')) {
     /** Resolve a branding path (uploads/… or legacy storage) to a public URL. */
     function branding_asset_url(string $path): string
@@ -334,7 +409,7 @@ if (! function_exists('branding_asset_url')) {
             return $path;
         }
 
-        $relative = ltrim($path, '/');
+        $relative = ltrim(optimized_upload_path($path), '/');
         if (str_starts_with($relative, 'uploads/')) {
             return asset($relative);
         }
@@ -371,7 +446,7 @@ if (! function_exists('branding_cache_buster')) {
         if ($path) {
             $path = trim($path);
             if ($path !== '' && ! str_starts_with($path, 'http://') && ! str_starts_with($path, 'https://')) {
-                $relative = ltrim($path, '/');
+                $relative = ltrim(optimized_upload_path($path), '/');
                 $full = str_starts_with($relative, 'uploads/')
                     ? public_path($relative)
                     : public_path('storage/' . $relative);

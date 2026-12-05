@@ -3,7 +3,7 @@ import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
 import ProductCard from '@/Components/Storefront/ProductCard';
 import CodOrderModal from '@/Components/Storefront/CodOrderModal';
-import { money, imageUrl } from '@/lib/utils';
+import { money, imageUrl, isCdnCorsImage, optimizeDescriptionHtml, accessibleColors } from '@/lib/utils';
 import { trackViewItem, trackAddToCart } from '@/lib/tracking';
 
 export default function ProductPage({ product, related, sizes, colors, weights, variantGroups = [], features, reviews, canReview, auth }) {
@@ -331,7 +331,17 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
     });
   };
 
-  const mainImageUrl = imageUrl(activeImage, product.name);
+  const mainImageUrl = imageUrl(activeImage, product.name, { size: 800 });
+  const mainImageCors = isCdnCorsImage(mainImageUrl);
+  const optimizedDescription = useMemo(
+    () => optimizeDescriptionHtml(product.description, product.name),
+    [product.description, product.name]
+  );
+  const codColors = accessibleColors(codBgColor, codTextColor);
+  const addCartColors = accessibleColors(addCartBgColor, addCartTextColor);
+  const buyColors = accessibleColors(buyBgColor, buyTextColor);
+  const whatsappColors = accessibleColors(whatsappBgColor, whatsappTextColor);
+  const callColors = accessibleColors(callBgColor, callTextColor);
   const rating = Math.max(0, Math.min(5, Math.round(parseFloat(product.rating) || 0)));
 
   // Track product view once on mount
@@ -349,15 +359,15 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
     <StorefrontLayout>
       <Head title={product.name} />
       
-      <main className="max-w-[1440px] mx-auto w-full px-4 sm:px-5 py-6 overflow-x-hidden">
+      <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-5 py-6 overflow-x-hidden">
         {/* Breadcrumb */}
-        <nav className="text-sm text-gray-500 mb-5 flex flex-wrap items-center gap-2">
+        <nav aria-label="Breadcrumb" className="text-sm text-gray-600 mb-5 flex flex-wrap items-center gap-2">
           <Link href="/" className="hover:text-[#f15a24] transition-colors">Home</Link>
-          <span className="text-gray-300">/</span>
+          <span className="text-gray-400" aria-hidden="true">/</span>
           {product.category && (
             <>
               <Link href={`/category/${product.category.slug}`} className="hover:text-[#f15a24] transition-colors">{product.category.name}</Link>
-              <span className="text-gray-300">/</span>
+              <span className="text-gray-400" aria-hidden="true">/</span>
             </>
           )}
           <span className="text-gray-900 font-medium truncate max-w-[200px] sm:max-w-md">{product.name}</span>
@@ -371,15 +381,25 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
             
             {product.images?.length > 1 && (
               <div className="flex md:flex-col gap-3 overflow-x-auto md:overflow-y-auto pb-2 md:pb-0 md:pr-2 custom-scrollbar shrink-0 max-h-[500px] w-full md:w-auto min-w-0">
-                {product.images.map(img => (
+                {product.images.map((img, idx) => {
+                  const thumbSrc = imageUrl(img.path, product.name, { size: 400 });
+                  const thumbCors = isCdnCorsImage(thumbSrc);
+                  return (
                   <button 
                     key={img.id}
-                    type="button" 
+                    type="button"
+                    aria-label={`View product image ${idx + 1}`}
                     onClick={() => { setActiveImage(img.path); setImageError(false); }}
                     className={`relative rounded-xl border-2 shrink-0 overflow-hidden w-20 h-20 bg-white transition-all ${activeImage === img.path ? 'border-[#f15a24]' : 'border-gray-100 hover:border-[#f15a24]/50'}`}
                   >
                     <img 
-                      src={imageUrl(img.path, product.name)} 
+                      src={thumbSrc}
+                      width="80"
+                      height="80"
+                      loading="lazy"
+                      decoding="async"
+                      crossOrigin={thumbCors ? 'anonymous' : undefined}
+                      referrerPolicy={thumbCors ? 'no-referrer' : undefined}
                       onError={(e) => {
                         e.target.style.display = 'none';
                         e.target.nextElementSibling.style.display = 'flex';
@@ -387,11 +407,12 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                       className="w-full h-full object-contain p-1" 
                       alt="" 
                     />
-                    <div className="hidden absolute inset-0 flex items-center justify-center text-gray-300">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    <div className="hidden absolute inset-0 flex items-center justify-center text-gray-400">
+                      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
                     </div>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -403,15 +424,22 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
               )}
               {mainImageUrl && !imageError ? (
                 <img 
-                  src={mainImageUrl} 
+                  src={mainImageUrl}
+                  width="600"
+                  height="600"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  crossOrigin={mainImageCors ? 'anonymous' : undefined}
+                  referrerPolicy={mainImageCors ? 'no-referrer' : undefined}
                   onError={() => setImageError(true)}
                   className="w-full h-full object-contain object-center transform group-hover:scale-105 transition-transform duration-500" 
                   alt={product.name} 
                 />
               ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-gray-300">
-                  <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-                  <span className="text-sm mt-3 font-medium text-gray-400">No Image Available</span>
+                <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
+                  <svg aria-hidden="true" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                  <span className="text-sm mt-3 font-medium text-gray-600">No Image Available</span>
                 </div>
               )}
             </div>
@@ -478,7 +506,11 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                   {product.brand_image && (
                     <img 
                       src={imageUrl(product.brand_image)} 
-                      alt={product.brand || 'Brand Logo'} 
+                      alt={product.brand || 'Brand Logo'}
+                      width="40"
+                      height="20"
+                      loading="lazy"
+                      decoding="async"
                       className="h-5 w-auto max-w-[80px] object-contain" 
                     />
                   )}
@@ -511,7 +543,7 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
             <div className="flex items-baseline gap-3 mb-5 mt-3">
               <span className="text-3xl font-bold text-[#f15a24]">{money(priceData.price)}</span>
               {priceData.comparePrice !== null && (
-                <span className="text-base text-gray-400 font-medium line-through decoration-gray-300">{money(priceData.comparePrice)}</span>
+                <span className="text-base text-gray-600 font-medium line-through decoration-gray-400">{money(priceData.comparePrice)}</span>
               )}
             </div>
             
@@ -663,16 +695,19 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                 {/* Quantity and Actions */}
                 <div className="flex flex-col gap-5 mt-2">
                   <div className="flex items-center gap-4">
-                    <span className="text-[15px] font-medium text-gray-800">Quantity:</span>
+                    <label htmlFor="product-qty-input" className="text-[15px] font-medium text-gray-800">Quantity:</label>
                     <div className="flex items-center border border-gray-200 rounded-md overflow-hidden bg-white h-[42px] shrink-0 w-32">
                       <button 
-                        type="button" 
+                        type="button"
+                        aria-label="Decrease quantity"
                         onClick={() => setQty(Math.max(1, qty - 1))}
-                        className="w-10 h-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors disabled:opacity-50 cursor-pointer"
+                        className="w-10 h-full flex items-center justify-center text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors disabled:opacity-50 cursor-pointer"
                         disabled={!inStock}
                       >−</button>
                       <input
+                        id="product-qty-input"
                         type="number"
+                        aria-label="Product quantity"
                         min={inStock ? "1" : "0"}
                         max={Math.min(99, Math.max(1, activeVariantStock))}
                         value={inStock ? qty : 0}
@@ -681,18 +716,19 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                           const clamped = Math.max(1, Math.min(Math.min(99, activeVariantStock), val));
                           setQty(clamped);
                         }}
-                        className="flex-1 w-full h-full text-center border-0 bg-transparent p-0 font-medium text-gray-900 focus:ring-0 disabled:text-gray-400"
+                        className="flex-1 w-full h-full text-center border-0 bg-transparent p-0 font-medium text-gray-900 focus:ring-0 disabled:text-gray-500"
                         disabled={!inStock}
                       />
                       <button 
-                        type="button" 
+                        type="button"
+                        aria-label="Increase quantity"
                         onClick={() => setQty(Math.min(Math.min(99, activeVariantStock), qty + 1))}
-                        className="w-10 h-full flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors disabled:opacity-50 cursor-pointer"
+                        className="w-10 h-full flex items-center justify-center text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors disabled:opacity-50 cursor-pointer"
                         disabled={!inStock || qty >= activeVariantStock}
                       >+</button>
                     </div>
                     {inStock && activeVariantStock > 0 && (
-                      <span className="text-xs text-gray-500 font-medium">(সর্বোচ্চ {activeVariantStock}টি)</span>
+                      <span className="text-xs text-gray-600 font-medium">(সর্বোচ্চ {activeVariantStock}টি)</span>
                     )}
                   </div>
 
@@ -715,16 +751,15 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                         disabled={!inStock}
                         className={`w-full h-[50px] sm:h-[54px] active:scale-[0.98] font-extrabold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2.5 text-sm sm:text-base ${
                           !inStock
-                            ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-60'
+                            ? 'bg-gray-300 text-gray-700 cursor-not-allowed shadow-none opacity-60'
                             : 'cursor-pointer hover:opacity-95'
                         }`}
                         style={inStock ? {
-                          backgroundColor: codBgColor,
-                          color: codTextColor,
-                          boxShadow: `0 10px 25px -5px ${codBgColor}40`
+                          ...codColors,
+                          boxShadow: `0 10px 25px -5px ${codColors.backgroundColor}40`
                         } : {}}
                       >
-                        <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <svg aria-hidden="true" className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                         {inStock ? codText : 'স্টক শেষ (Out of Stock)'}
@@ -738,14 +773,11 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                         onClick={handleAddToCart}
                         disabled={!inStock}
                         className={`font-semibold rounded-md shadow-sm transition-all h-[40px] sm:h-[46px] flex items-center justify-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-0 overflow-hidden ${
-                          !inStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-60' : 'hover:opacity-90 cursor-pointer'
+                          !inStock ? 'bg-gray-200 text-gray-600 cursor-not-allowed opacity-60' : 'hover:opacity-90 cursor-pointer'
                         }`}
-                        style={inStock ? {
-                          backgroundColor: addCartBgColor,
-                          color: addCartTextColor
-                        } : {}}
+                        style={inStock ? addCartColors : {}}
                       >
-                        <svg className="w-4 h-4 sm:w-5 sm:h-5 hidden sm:block shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                        <svg aria-hidden="true" className="w-4 h-4 sm:w-5 sm:h-5 hidden sm:block shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                         <span className="text-[10px] sm:text-[14px] leading-tight text-center truncate">{inStock ? addCartText : 'স্টক নেই'}</span>
                       </button>
 
@@ -754,12 +786,9 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                         onClick={handleBuyNow}
                         disabled={!inStock}
                         className={`font-semibold rounded-md shadow-sm transition-all h-[40px] sm:h-[46px] flex items-center justify-center px-1 sm:px-2 min-w-0 overflow-hidden ${
-                          !inStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-60' : 'hover:opacity-90 cursor-pointer'
+                          !inStock ? 'bg-gray-200 text-gray-600 cursor-not-allowed opacity-60' : 'hover:opacity-90 cursor-pointer'
                         }`}
-                        style={inStock ? {
-                          backgroundColor: buyBgColor,
-                          color: buyTextColor
-                        } : {}}
+                        style={inStock ? buyColors : {}}
                       >
                         <span className="text-[10px] sm:text-[14px] leading-tight text-center truncate">{inStock ? buyText : 'স্টক শেষ'}</span>
                       </button>
@@ -770,12 +799,9 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                           target="_blank"
                           rel="noreferrer"
                           className={`font-semibold rounded-md shadow-sm transition-all hover:opacity-90 h-[40px] sm:h-[46px] flex items-center justify-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-0 overflow-hidden ${!isCallEnabled ? 'col-span-2' : ''}`}
-                          style={{
-                            backgroundColor: whatsappBgColor,
-                            color: whatsappTextColor
-                          }}
+                          style={whatsappColors}
                         >
-                          <svg className="w-3.5 h-3.5 sm:w-5 sm:h-5 hidden sm:block shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                          <svg aria-hidden="true" className="w-3.5 h-3.5 sm:w-5 sm:h-5 hidden sm:block shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                           <span className="text-[10px] sm:text-[14px] leading-tight text-center truncate">{whatsappText}</span>
                         </a>
                       )}
@@ -784,10 +810,7 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                         <a
                           href={`tel:${callNumber}`}
                           className={`font-semibold rounded-md shadow-sm transition-all hover:opacity-90 h-[40px] sm:h-[46px] flex items-center justify-center gap-1.5 sm:gap-2 px-1 sm:px-2 min-w-0 overflow-hidden ${!isWhatsappEnabled ? 'col-span-2' : ''}`}
-                          style={{
-                            backgroundColor: callBgColor,
-                            color: callTextColor
-                          }}
+                          style={callColors}
                         >
                           <svg className="w-4 h-4 sm:w-5 sm:h-5 hidden sm:block shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 00-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></svg>
                           <span className="text-[10px] sm:text-[14px] leading-tight text-center truncate">{callText}</span>
@@ -823,11 +846,11 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
             {activeTab === 'desc' && (
               <div className={specRows.length > 0 ? "grid lg:grid-cols-3 gap-10" : "max-w-4xl"}>
                 <div className={specRows.length > 0 ? "lg:col-span-2 min-w-0 break-words" : "w-full min-w-0 break-words"}>
-                  <h3 className="text-xl font-extrabold text-gray-900 mb-6">Product Description</h3>
+                  <h2 className="text-xl font-extrabold text-gray-900 mb-6">Product Description</h2>
                   <div className="product-description-content text-gray-700 leading-relaxed max-w-none prose prose-slate [&_p]:mb-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-4 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-3 [&_h4]:text-lg [&_h4]:font-semibold [&_h4]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:mb-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-orange-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-600 [&_blockquote]:my-4 [&_a]:text-orange-600 [&_a]:underline [&_hr]:my-6 [&_hr]:border-gray-200">
-                    {product.description ? (
-                      /<\/?[a-z][\s\S]*>/i.test(product.description) ? (
-                        <div dangerouslySetInnerHTML={{ __html: product.description }} />
+                    {optimizedDescription ? (
+                      /<\/?[a-z][\s\S]*>/i.test(optimizedDescription) ? (
+                        <div dangerouslySetInnerHTML={{ __html: optimizedDescription }} />
                       ) : (
                         product.description.split(/\n\n+/).map((para, i) => para.trim() ? <p key={i}>{para}</p> : null)
                       )
@@ -840,7 +863,7 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
                 {specRows.length > 0 && (
                   <div className="lg:col-span-1 min-w-0 break-words">
                     <div className="bg-gray-50 rounded-xl p-5 border border-gray-100 overflow-hidden">
-                      <h3 className="text-lg font-extrabold text-gray-900 mb-4">Specifications</h3>
+                      <h2 className="text-lg font-extrabold text-gray-900 mb-4">Specifications</h2>
                       <table className="w-full text-sm">
                         <tbody className="divide-y divide-gray-200">
                           {product.brand && (
@@ -932,8 +955,8 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
 
                 <div className="lg:col-span-5">
                   <div className="bg-gray-50 rounded-xl p-6 border border-gray-100 sticky top-24">
-                    <h3 className="font-extrabold text-gray-900 text-lg mb-1">Write a Review</h3>
-                    <p className="text-sm text-gray-500 mb-6">Share your thoughts with other customers</p>
+                    <h2 className="font-extrabold text-gray-900 text-lg mb-1">Write a Review</h2>
+                    <p className="text-sm text-gray-600 mb-6">Share your thoughts with other customers</p>
                     
                     {!auth?.user ? (
                       <div className="text-center">
@@ -1034,7 +1057,7 @@ export default function ProductPage({ product, related, sizes, colors, weights, 
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       <CodOrderModal
         open={showQuickOrder}

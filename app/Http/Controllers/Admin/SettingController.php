@@ -291,8 +291,9 @@ class SettingController extends Controller
             'homepage' => [
                 'show_brands_marquee' => ['nullable', 'boolean'],
                 'brands_marquee'      => ['nullable', 'string', 'max:500'],
+                'header_promo_enabled'=> ['nullable', 'boolean'],
                 'header_promo_text'   => ['nullable', 'string', 'max:200'],
-                'header_promo_link'   => ['nullable', 'url', 'max:255'],
+                'header_promo_link'   => ['nullable', 'string', 'max:255', 'regex:/^(https?:\/\/[^\s]+|\/(?!\/)[^\s]*)$/i'],
                 'shop_subtitle'       => ['nullable', 'string', 'max:255'],
                 'deal_ends_at'        => ['nullable', 'date'],
                 'delivery_eta_text'   => ['nullable', 'string', 'max:120'],
@@ -641,6 +642,7 @@ class SettingController extends Controller
 
         if ($section === 'homepage') {
             Setting::put('show_brands_marquee', $request->boolean('show_brands_marquee') ? '1' : '0');
+            Setting::put('header_promo_enabled', $request->boolean('header_promo_enabled') ? '1' : '0');
             Setting::put('popup_enabled', $request->boolean('popup_enabled') ? '1' : '0');
             foreach (['deal_ends_at'] as $dtKey) {
                 if ($request->filled($dtKey)) {

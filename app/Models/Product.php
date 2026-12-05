@@ -51,6 +51,12 @@ class Product extends Model
         'specifications'   => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => Category::forgetStorefrontCache());
+        static::deleted(fn () => Category::forgetStorefrontCache());
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);

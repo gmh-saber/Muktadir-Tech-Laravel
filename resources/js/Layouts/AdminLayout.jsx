@@ -1,5 +1,5 @@
 import { Link, usePage, router } from '@inertiajs/react';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   ADMIN_THEME_PRESETS,
   generateThemePalette,
@@ -7,6 +7,51 @@ import {
   getLocalAdminTheme,
   setLocalAdminTheme,
 } from '@/lib/adminTheme';
+
+const SIDEBAR_SCROLL_KEY = 'projoss_admin_sidebar_scroll';
+const SIDEBAR_GROUPS_KEY = 'projoss_admin_sidebar_groups';
+
+function readSidebarScroll() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SIDEBAR_SCROLL_KEY);
+    if (raw === null) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSidebarScroll(top) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.max(0, Math.round(top))));
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
+
+function readSidebarGroups() {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.sessionStorage.getItem(SIDEBAR_GROUPS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSidebarGroup(key, isOpen) {
+  if (typeof window === 'undefined') return;
+  try {
+    const next = { ...readSidebarGroups(), [key]: Boolean(isOpen) };
+    window.sessionStorage.setItem(SIDEBAR_GROUPS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 /* ─── Nav structure ──────────────────────────────────────────────── */
 const navGroups = [
@@ -159,6 +204,7 @@ function CollapsibleItem({ item, isActive, admin_badges, hasPerm, palette, isDar
     const badge = item.badge && admin_badges ? admin_badges[item.badge] : 0;
     return (
       <a key={item.key} href={item.href}
+        data-nav-active={active ? 'true' : undefined}
         style={active ? { backgroundColor: palette.primary, color: '#ffffff', boxShadow: `0 2px 8px ${palette.shadow}` } : undefined}
         className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm mb-0.5 transition-all font-medium
           ${active
@@ -185,14 +231,28 @@ function CollapsibleItem({ item, isActive, admin_badges, hasPerm, palette, isDar
   if (visibleChildren.length === 0) return null;
 
   const childActive = visibleChildren.some(c => isActive(c.pattern));
-  const [open, setOpen] = useState(item.defaultOpen || childActive);
+  const [open, setOpen] = useState(() => {
+    if (childActive) return true;
+    const saved = readSidebarGroups();
+    return typeof saved[item.key] === 'boolean' ? saved[item.key] : Boolean(item.defaultOpen);
+  });
+
+  useEffect(() => {
+    if (childActive && !open) {
+      setOpen(true);
+    }
+  }, [childActive]);
 
   const badge = item.badge && admin_badges ? admin_badges[item.badge] : 0;
 
   return (
     <div>
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen((o) => {
+          const next = !o;
+          writeSidebarGroup(item.key, next);
+          return next;
+        })}
         style={childActive ? { backgroundColor: isDarkSidebar ? 'rgba(51, 65, 85, 0.4)' : palette.light, color: isDarkSidebar ? '#ffffff' : palette.primary } : undefined}
         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all mb-0.5 group
           ${childActive
@@ -221,6 +281,7 @@ function CollapsibleItem({ item, isActive, admin_badges, hasPerm, palette, isDar
             const childBadge = child.badge && admin_badges ? admin_badges[child.badge] : 0;
             return (
               <a key={child.key} href={child.href}
+                data-nav-active={active ? 'true' : undefined}
                 style={active ? { backgroundColor: palette.primary, color: '#ffffff', boxShadow: `0 2px 8px ${palette.shadow}` } : undefined}
                 className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm transition-all
                   ${active
@@ -268,6 +329,97 @@ export default function AdminLayout({ children, title }) {
   const [saveLoading, setSaveLoading] = useState(false);
   const [saveNotice, setSaveNotice] = useState(null);
   const themeDropdownRef = useRef(null);
+  const sidebarNavRef = useRef(null);
+  const isRestoringSidebarRef = useRef(false);
+
+  const restoreSidebarScroll = ({ ensureActiveVisible = true } = {}) => {
+    const nav = sidebarNavRef.current;
+    if (!nav) return null;
+
+    isRestoringSidebarRef.current = true;
+
+    const savedTop = readSidebarScroll();
+    if (savedTop !== null) {
+      nav.scrollTop = savedTop;
+    }
+
+    if (ensureActiveVisible) {
+      const activeEls = Array.from(nav.querySelectorAll('[data-nav-active="true"]'));
+      if (activeEls.length > 0) {
+        const navRect = nav.getBoundingClientRect();
+        const pad = 12;
+        const isInView = (el) => {
+          const r = el.getBoundingClientRect();
+          return navRect.height > 0 && r.top >= navRect.top + pad && r.bottom <= navRect.bottom - pad;
+        };
+
+        if (!activeEls.some(isInView) && navRect.height > 0) {
+          const targetEl = activeEls[0];
+          const targetRect = targetEl.getBoundingClientRect();
+          const nextTop =
+            nav.scrollTop +
+            (targetRect.top - navRect.top) -
+            (navRect.height - targetRect.height) / 2;
+          const maxTop = Math.max(0, nav.scrollHeight - nav.clientHeight);
+          nav.scrollTop = Math.max(0, Math.min(maxTop, Math.round(nextTop)));
+          writeSidebarScroll(nav.scrollTop);
+        }
+      }
+    }
+
+    return requestAnimationFrame(() => {
+      isRestoringSidebarRef.current = false;
+    });
+  };
+
+  useLayoutEffect(() => {
+    const rafId = restoreSidebarScroll({ ensureActiveVisible: true });
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      isRestoringSidebarRef.current = false;
+    };
+  }, [url]);
+
+  useEffect(() => {
+    let scrollBeforeVisit = null;
+    const persistCurrent = () => {
+      if (sidebarNavRef.current) {
+        writeSidebarScroll(sidebarNavRef.current.scrollTop);
+      }
+    };
+    const offBefore = router.on('before', () => {
+      if (sidebarNavRef.current) {
+        scrollBeforeVisit = sidebarNavRef.current.scrollTop;
+        writeSidebarScroll(scrollBeforeVisit);
+      }
+    });
+    const offFinish = router.on('finish', () => {
+      if (scrollBeforeVisit === null) return;
+      const expectedTop = scrollBeforeVisit;
+      scrollBeforeVisit = null;
+      requestAnimationFrame(() => {
+        const nav = sidebarNavRef.current;
+        if (!nav) return;
+        if (Math.abs(nav.scrollTop - expectedTop) > 2) {
+          isRestoringSidebarRef.current = true;
+          nav.scrollTop = expectedTop;
+          writeSidebarScroll(expectedTop);
+          requestAnimationFrame(() => {
+            isRestoringSidebarRef.current = false;
+          });
+        }
+      });
+    });
+
+    window.addEventListener('pagehide', persistCurrent);
+    window.addEventListener('beforeunload', persistCurrent);
+    return () => {
+      offBefore();
+      offFinish();
+      window.removeEventListener('pagehide', persistCurrent);
+      window.removeEventListener('beforeunload', persistCurrent);
+    };
+  }, []);
 
   const palette = generateThemePalette(themeState.primary_color, themeState.preset, themeState.link_color);
   const isDarkSidebar = themeState.sidebar_style === 'dark';
@@ -439,7 +591,19 @@ export default function AdminLayout({ children, title }) {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0 min-h-0">
+        <nav
+          ref={sidebarNavRef}
+          onScroll={() => {
+            if (isRestoringSidebarRef.current || !sidebarNavRef.current) return;
+            writeSidebarScroll(sidebarNavRef.current.scrollTop);
+          }}
+          onClickCapture={() => {
+            if (sidebarNavRef.current) {
+              writeSidebarScroll(sidebarNavRef.current.scrollTop);
+            }
+          }}
+          className="flex-1 overflow-y-auto py-3 px-3 space-y-0 min-h-0"
+        >
           {navGroups.map((group) => {
             const visibleDirectItems = group.items ? group.items.filter(item => hasPerm(item.perm)) : [];
             const visibleCollapsibles = group.collapsible ? group.collapsible.filter(item => {
@@ -463,6 +627,7 @@ export default function AdminLayout({ children, title }) {
                   const badge = item.badge && admin_badges ? admin_badges[item.badge] : 0;
                   return (
                     <a key={item.key} href={item.href}
+                      data-nav-active={active ? 'true' : undefined}
                       style={active ? { backgroundColor: palette.primary, color: '#ffffff', boxShadow: `0 2px 8px ${palette.shadow}` } : undefined}
                       className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm mb-0.5 transition-all font-medium
                         ${active

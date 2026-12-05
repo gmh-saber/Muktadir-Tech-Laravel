@@ -6,6 +6,7 @@ import ProductCard from '@/Components/Storefront/ProductCard';
 export default function ShopPage({ 
   products, 
   activeCategory, 
+  shopCategories,
   categories, 
   allProductsCount, 
   brands, 
@@ -19,6 +20,7 @@ export default function ShopPage({
   formAction: customAction,
   app
 }) {
+  const sidebarCategories = shopCategories ?? categories ?? [];
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const title = pageTitle 
@@ -78,10 +80,10 @@ export default function ShopPage({
   };
 
   return (
-    <StorefrontLayout>
+    <StorefrontLayout activeCategory={activeCategory}>
       <Head title={title} />
       
-      <main className="max-w-[1440px] mx-auto px-4 sm:px-5 py-5 sm:py-6">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-5 py-5 sm:py-6">
         <div className="flex flex-col lg:flex-row gap-5 lg:gap-6">
           
           {/* Overlay for mobile filter */}
@@ -101,33 +103,71 @@ export default function ShopPage({
               
               <div className="flex items-center justify-between lg:hidden border-b border-gray-100 pb-3 -mt-1">
                 <span className="font-extrabold text-gray-900 text-lg">Filters</span>
-                <button type="button" onClick={() => setIsFilterOpen(false)} className="grid h-8 w-8 place-items-center rounded-md bg-gray-50 text-gray-500 hover:bg-gray-100">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                <button type="button" onClick={() => setIsFilterOpen(false)} aria-label="Close filters" className="grid h-8 w-8 place-items-center rounded-md bg-gray-50 text-gray-600 hover:bg-gray-100">
+                  <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
               </div>
 
               {/* Categories */}
               <div>
-                <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Categories</h3>
-                <ul className="space-y-2 text-sm">
+                <h2 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Categories</h2>
+                <ul className="space-y-2 text-sm max-h-96 overflow-y-auto pr-1">
                   <li>
                     <Link href="/shop" className={`flex items-center justify-between group ${!activeCategory ? 'text-[#f15a24] font-bold' : 'text-gray-600 hover:text-[#f15a24]'}`}>
                       <span className="truncate">All Products</span>
                       <span className={`text-xs px-2 py-0.5 rounded-full ${!activeCategory ? 'bg-[#f15a24]/10 text-[#f15a24]' : 'bg-gray-100 text-gray-500 group-hover:bg-[#f15a24]/10 group-hover:text-[#f15a24]'}`}>
-                        {allProductsCount || categories.reduce((acc, cat) => acc + cat.products_count, 0)}
+                        {allProductsCount || sidebarCategories.reduce((acc, cat) => acc + (cat.products_count || 0), 0)}
                       </span>
                     </Link>
                   </li>
-                  {categories.map((cat) => (
-                    <li key={cat.id}>
-                      <Link href={`/category/${cat.slug}`} className={`flex items-center justify-between group ${activeCategory?.id === cat.id ? 'text-[#f15a24] font-bold' : 'text-gray-600 hover:text-[#f15a24]'}`}>
-                        <span className="truncate">{cat.name}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${activeCategory?.id === cat.id ? 'bg-[#f15a24]/10 text-[#f15a24]' : 'bg-gray-100 text-gray-500 group-hover:bg-[#f15a24]/10 group-hover:text-[#f15a24]'}`}>
-                          {cat.products_count}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
+                  {sidebarCategories.map((cat) => {
+                    const children = Array.isArray(cat.children) ? cat.children : [];
+                    const isBranchActive = Boolean(
+                      cat.is_active_branch ||
+                      activeCategory?.id === cat.id ||
+                      children.some(ch => ch.id === activeCategory?.id || (ch.children || []).some(g => g.id === activeCategory?.id))
+                    );
+
+                    return (
+                      <li key={cat.id} className="space-y-1">
+                        <Link href={`/category/${cat.slug}`} className={`flex items-center justify-between gap-2 group ${activeCategory?.id === cat.id ? 'text-[#f15a24] font-bold' : 'text-gray-600 hover:text-[#f15a24]'}`}>
+                          <span className="truncate">{cat.name}</span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${activeCategory?.id === cat.id ? 'bg-[#f15a24]/10 text-[#f15a24]' : 'bg-gray-100 text-gray-500 group-hover:bg-[#f15a24]/10 group-hover:text-[#f15a24]'}`}>
+                            {cat.products_count ?? 0}
+                          </span>
+                        </Link>
+                        {isBranchActive && children.length > 0 && (
+                          <ul className="pl-3 space-y-1 border-l border-gray-100 ml-1">
+                            {children.map((child) => {
+                              const grandChildren = Array.isArray(child.children) ? child.children : [];
+                              const isChildActive = activeCategory?.id === child.id || grandChildren.some(g => g.id === activeCategory?.id);
+
+                              return (
+                                <li key={child.id} className="space-y-1">
+                                  <Link href={`/category/${child.slug}`} className={`flex items-center justify-between gap-2 text-xs py-0.5 group ${activeCategory?.id === child.id ? 'text-[#f15a24] font-bold' : 'text-gray-600 hover:text-[#f15a24]'}`}>
+                                    <span className="truncate">{child.name}</span>
+                                    <span className="text-[11px] text-gray-600 shrink-0">{child.products_count ?? 0}</span>
+                                  </Link>
+                                  {isChildActive && grandChildren.length > 0 && (
+                                    <ul className="pl-2.5 space-y-1 border-l border-gray-100 ml-1">
+                                      {grandChildren.map((leaf) => (
+                                        <li key={leaf.id}>
+                                          <Link href={`/category/${leaf.slug}`} className={`flex items-center justify-between gap-2 text-[11px] py-0.5 ${activeCategory?.id === leaf.id ? 'text-[#f15a24] font-bold' : 'text-gray-600 hover:text-[#f15a24]'}`}>
+                                            <span className="truncate">{leaf.name}</span>
+                                            <span className="text-[10px] text-gray-600 shrink-0">{leaf.products_count ?? 0}</span>
+                                          </Link>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
 
@@ -135,16 +175,16 @@ export default function ShopPage({
 
               {/* Price Range */}
               <div>
-                <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Price Range</h3>
+                <h2 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Price Range</h2>
                 <div className="flex items-center gap-2">
                   <div className="flex items-center flex-1 border border-gray-200 rounded-lg overflow-hidden focus-within:border-[#f15a24] focus-within:ring-1 focus-within:ring-[#f15a24] transition-all">
-                    <span className="pl-3 text-xs text-gray-400 font-medium">৳</span>
-                    <input type="number" name="min" min="0" max={maxPrice} defaultValue={minVal} placeholder="Min" className="w-full min-w-0 px-2 py-2 text-sm focus:outline-none bg-transparent" />
+                    <span className="pl-3 text-xs text-gray-600 font-medium">৳</span>
+                    <input type="number" name="min" min="0" max={maxPrice} defaultValue={minVal} aria-label="Minimum price" placeholder="Min" className="w-full min-w-0 px-2 py-2 text-sm focus:outline-none bg-transparent" />
                   </div>
-                  <span className="text-gray-400 shrink-0">–</span>
+                  <span className="text-gray-600 shrink-0">–</span>
                   <div className="flex items-center flex-1 border border-gray-200 rounded-lg overflow-hidden focus-within:border-[#f15a24] focus-within:ring-1 focus-within:ring-[#f15a24] transition-all">
-                    <span className="pl-3 text-xs text-gray-400 font-medium">৳</span>
-                    <input type="number" name="max" min="0" max={maxPrice} defaultValue={maxVal} placeholder="Max" className="w-full min-w-0 px-2 py-2 text-sm focus:outline-none bg-transparent" />
+                    <span className="pl-3 text-xs text-gray-600 font-medium">৳</span>
+                    <input type="number" name="max" min="0" max={maxPrice} defaultValue={maxVal} aria-label="Maximum price" placeholder="Max" className="w-full min-w-0 px-2 py-2 text-sm focus:outline-none bg-transparent" />
                   </div>
                 </div>
               </div>
@@ -153,7 +193,7 @@ export default function ShopPage({
 
               {/* Average Rating */}
               <div>
-                <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Average Rating</h3>
+                <h2 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Average Rating</h2>
                 <ul className="space-y-2.5 text-sm">
                   {[5, 4, 3, 2, 1].map((stars) => {
                     const isActive = minRating == stars;
@@ -185,7 +225,7 @@ export default function ShopPage({
                 <>
                   <div className="h-px bg-gray-100"></div>
                   <div>
-                    <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Brands</h3>
+                    <h2 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Brands</h2>
                     <ul className="space-y-2 max-h-48 overflow-y-auto text-sm pr-2 custom-scrollbar">
                       {brands.map((brand) => (
                         <li key={brand}>
@@ -204,7 +244,7 @@ export default function ShopPage({
 
               {/* Product Status */}
               <div>
-                <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Availability</h3>
+                <h2 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wider">Availability</h2>
                 <ul className="space-y-2.5 text-sm">
                   <li>
                     <label className="flex items-center gap-2.5 cursor-pointer text-gray-600 hover:text-[#f15a24] group">
@@ -270,6 +310,7 @@ export default function ShopPage({
               </div>
               <div className="shrink-0 w-full sm:w-auto">
                 <select 
+                  aria-label="Sort products"
                   value={sort || ''} 
                   onChange={handleSortChange} 
                   className="w-full sm:w-48 border-gray-200 rounded-lg text-sm px-3 py-2 focus:ring-[#f15a24] focus:border-[#f15a24] bg-gray-50 cursor-pointer font-medium text-gray-700"
@@ -284,11 +325,11 @@ export default function ShopPage({
             </div>
 
             {products.data.length === 0 ? (
-              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 sm:p-20 text-center text-gray-500 flex flex-col items-center">
+              <div className="bg-white rounded-xl border border-dashed border-gray-200 p-12 sm:p-20 text-center text-gray-600 flex flex-col items-center">
                 <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
-                  <svg className="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" /></svg>
+                  <svg aria-hidden="true" className="w-8 h-8 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" /></svg>
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">No products found</h3>
+                <h2 className="text-lg font-bold text-gray-900 mb-1">No products found</h2>
                 <p className="text-sm mb-6">Try adjusting your filters or search term to find what you're looking for.</p>
                 <Link href="/shop" className="inline-flex bg-[#f15a24]/10 text-[#f15a24] font-bold text-sm px-6 py-2.5 rounded-full hover:bg-[#f15a24] hover:text-white transition-colors">
                   Clear all filters
@@ -297,14 +338,14 @@ export default function ShopPage({
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-                  {products.data.map(product => (
-                    <ProductCard key={product.id} product={product} />
+                  {products.data.map((product, idx) => (
+                    <ProductCard key={product.id} product={product} priority={idx < 2} />
                   ))}
                 </div>
 
                 {/* Pagination */}
                 {products.last_page > 1 && (
-                  <nav className="mt-10 flex justify-center">
+                  <nav className="mt-10 flex justify-center" aria-label="Pagination">
                     <ul className="flex items-center gap-1 sm:gap-2">
                       {products.links.map((link, idx) => {
                         const isPrevOrNext = link.label.includes('Previous') || link.label.includes('Next');
@@ -313,7 +354,7 @@ export default function ShopPage({
                         if (!link.url) {
                           return (
                             <li key={idx}>
-                              <span className={`px-3 sm:px-4 py-2 border border-gray-100 rounded-lg bg-gray-50 text-gray-400 text-sm font-medium ${!isPrevOrNext ? 'hidden sm:inline-block' : ''}`}>
+                              <span className={`px-3 sm:px-4 py-2 border border-gray-200 rounded-lg bg-gray-100 text-gray-600 text-sm font-medium ${!isPrevOrNext ? 'hidden sm:inline-block' : ''}`}>
                                 {label}
                               </span>
                             </li>
@@ -342,7 +383,7 @@ export default function ShopPage({
             )}
           </div>
         </div>
-      </main>
+      </div>
     </StorefrontLayout>
   );
 }

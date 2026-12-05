@@ -32,68 +32,65 @@
     --brand-primary-subtle: color-mix(in srgb, var(--brand-primary) 10%, transparent);
 }
 
-/* Background overrides */
-.bg-\[\#f15a24\],
-[class*="bg-[#f15a24]"]:not([class*="/"]) {
+/* Background overrides (exact class selectors so hover:* utilities aren't matched at rest) */
+.bg-\[\#f15a24\] {
     background-color: var(--brand-primary) !important;
 }
-.bg-\[\#f15a24\]\/10,
-[class*="bg-[#f15a24]/10"] {
+.bg-\[\#f15a24\].text-white,
+a.bg-\[\#f15a24\].text-white,
+button.bg-\[\#f15a24\].text-white {
+    background-color: var(--brand-primary-contrast, var(--brand-primary)) !important;
+}
+.bg-\[\#f15a24\]\/10 {
     background-color: var(--brand-primary-subtle, color-mix(in srgb, var(--brand-primary) 10%, transparent)) !important;
 }
-.bg-\[\#f15a24\]\/5,
-[class*="bg-[#f15a24]/5"] {
+.bg-\[\#f15a24\]\/5 {
     background-color: color-mix(in srgb, var(--brand-primary) 5%, transparent) !important;
 }
-.bg-\[\#f15a24\]\/20,
-[class*="bg-[#f15a24]/20"] {
+.bg-\[\#f15a24\]\/20 {
     background-color: color-mix(in srgb, var(--brand-primary) 20%, transparent) !important;
 }
 
-/* Text color overrides */
-.text-\[\#f15a24\],
-[class*="text-[#f15a24]"]:not([class*="/"]) {
-    color: var(--brand-primary) !important;
+/* Text color overrides (accessible link/accent contrast >= 4.5:1 on light surfaces) */
+.text-\[\#f15a24\]:not(.header-link):not(.cat-nav-link) {
+    color: var(--brand-link, var(--brand-primary-contrast, var(--brand-primary))) !important;
 }
-.text-\[\#f15a24\]\/40,
-[class*="text-[#f15a24]/40"] {
+.text-\[\#f15a24\]\/40 {
     color: color-mix(in srgb, var(--brand-primary) 40%, transparent) !important;
 }
 
 /* Border overrides */
-.border-\[\#f15a24\],
-[class*="border-[#f15a24]"]:not([class*="/"]) {
+.border-\[\#f15a24\] {
     border-color: var(--brand-primary) !important;
 }
-.border-\[\#f15a24\]\/50,
-[class*="border-[#f15a24]/50"] {
+.border-\[\#f15a24\]\/50 {
     border-color: color-mix(in srgb, var(--brand-primary) 50%, transparent) !important;
 }
 
 /* Link text and hover overrides */
 :root {
-    --brand-link: var(--brand-primary);
+    --brand-link: var(--brand-primary-contrast, var(--brand-primary));
     --brand-link-hover: var(--brand-primary-hover);
 }
 
 a.text-brand-link,
-.text-brand-link,
-a.text-\[\#f15a24\]:not(.header-link):not(.cat-nav-link),
-button.text-\[\#f15a24\],
-a[class*="text-[#f15a24]"]:not([class*="bg-"]):not([class*="rounded-full"]):not([class*="shadow"]):not([class*="border-"]):not(.header-link):not(.cat-nav-link),
-button[class*="text-[#f15a24]"]:not([class*="bg-"]):not([class*="rounded-full"]):not([class*="shadow"]):not([class*="border-"]) {
+.text-brand-link {
     color: var(--brand-link) !important;
 }
 
 a.text-brand-link:hover,
 .text-brand-link:hover,
-a.text-\[\#f15a24\]:not(.header-link):not(.cat-nav-link):hover,
-button.text-\[\#f15a24\]:hover,
-a[class*="text-[#f15a24]"]:not([class*="bg-"]):not(.header-link):not(.cat-nav-link):hover,
-button[class*="text-[#f15a24]"]:not([class*="bg-"]):hover,
 .hover\:text-\[\#f15a24\]:not(.header-link):not(.cat-nav-link):hover,
-[class*="hover:text-[#f15a24]"]:not(.header-link):not(.cat-nav-link):hover {
+.hover\:text-\[\#d94a1a\]:not(.header-link):not(.cat-nav-link):hover {
     color: var(--brand-link-hover) !important;
+}
+
+/* Product rich-description images keep natural aspect ratio without vertical distortion */
+.product-description-content img {
+    max-width: 100%;
+    height: auto !important;
+    display: block;
+    margin: 0.75rem auto;
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -133,12 +130,16 @@ button[class*="text-[#f15a24]"]:not([class*="bg-"]):hover,
 /* Hover overrides */
 .hover\:bg-\[\#d94b1a\]:hover,
 .hover\:bg-\[\#d94a1a\]:hover,
-.hover\:bg-\[\#f15a24\]:hover,
-[class*="hover:bg-[#d94"]:hover {
+.hover\:bg-\[\#f15a24\]:hover {
     background-color: var(--brand-primary-hover) !important;
 }
+.hover\:bg-\[\#d94b1a\].text-white:hover,
+.hover\:bg-\[\#d94a1a\].text-white:hover,
+.hover\:bg-\[\#f15a24\].text-white:hover {
+    background-color: var(--brand-primary-contrast, var(--brand-primary-hover)) !important;
+}
 .hover\:border-\[\#f15a24\]\/50:hover,
-[class*="hover:border-[#f15a24]/50"]:hover {
+.hover\:border-\[\#f15a24\]:hover {
     border-color: color-mix(in srgb, var(--brand-primary) 50%, transparent) !important;
 }
 

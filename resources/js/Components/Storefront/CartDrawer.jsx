@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { money, imageUrl } from '@/lib/utils';
+import { money, imageUrl, isCdnCorsImage } from '@/lib/utils';
 import { trackAddToCart } from '@/lib/tracking';
 
 export default function CartDrawer({ isOpen, onClose }) {
@@ -47,22 +47,30 @@ export default function CartDrawer({ isOpen, onClose }) {
       )}
 
       {/* Drawer */}
-      <div className={`fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white shadow-2xl flex flex-col transition-transform duration-300 ease-in-out transform ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      <div
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen ? 'true' : undefined}
+        aria-label={isOpen ? 'Shopping cart' : undefined}
+        inert={!isOpen}
+        className={`fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-white shadow-2xl flex flex-col transition-transform duration-300 ease-in-out transform ${isOpen ? 'translate-x-0 visible' : 'translate-x-full invisible'}`}
+      >
         
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-extrabold text-base sm:text-lg text-gray-900 flex items-center gap-2">
-            <svg className="w-5 h-5 text-[#f15a24]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <svg aria-hidden="true" className="w-5 h-5 text-[#f15a24]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
             </svg>
             SHOPPING CART
           </h2>
           <button 
+            type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 bg-gray-50 hover:bg-gray-100 p-1.5 rounded-full transition-colors flex items-center gap-1 text-xs font-semibold px-3 cursor-pointer"
+            aria-label="Close shopping cart"
+            className="text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 p-1.5 rounded-full transition-colors flex items-center gap-1 text-xs font-semibold px-3 cursor-pointer"
           >
             Close
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+            <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -71,21 +79,34 @@ export default function CartDrawer({ isOpen, onClose }) {
         {/* Items */}
         <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
           {cartItems.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-gray-400">
-              <svg className="w-16 h-16 mb-4 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
+            <div className="h-full flex flex-col items-center justify-center text-gray-600">
+              <svg aria-hidden="true" className="w-16 h-16 mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
               <p className="font-medium">Your cart is empty.</p>
-              <button onClick={onClose} className="mt-6 px-6 py-2 bg-[#f15a24] text-white rounded-xl font-bold text-sm hover:bg-[#d94a1a] transition">
+              <button type="button" onClick={onClose} className="mt-6 px-6 py-2 bg-[#f15a24] text-white rounded-xl font-bold text-sm hover:bg-[#d94a1a] transition">
                 Continue Shopping
               </button>
             </div>
           ) : (
             <ul className="space-y-4 divide-y divide-gray-100">
-              {cartItems.map((item) => (
+              {cartItems.map((item) => {
+                const thumbUrl = imageUrl(item.image, item.name, { size: 400 });
+                const thumbCors = isCdnCorsImage(thumbUrl);
+                return (
                 <li key={item.key} className={`pt-4 first:pt-0 flex gap-3.5 items-start ${processingKey === item.key ? 'opacity-50 pointer-events-none' : ''}`}>
                   <Link href={`/product/${item.slug}`} onClick={onClose} className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 bg-gray-50 rounded-xl border border-gray-100 overflow-hidden block">
-                    <img src={imageUrl(item.image, item.name)} alt={item.name} className="w-full h-full object-contain p-1" />
+                    <img
+                      src={thumbUrl}
+                      alt={item.name}
+                      width="80"
+                      height="80"
+                      loading="lazy"
+                      decoding="async"
+                      crossOrigin={thumbCors ? 'anonymous' : undefined}
+                      referrerPolicy={thumbCors ? 'no-referrer' : undefined}
+                      className="w-full h-full object-contain p-1"
+                    />
                   </Link>
                   
                   <div className="flex-1 min-w-0">
@@ -144,13 +165,14 @@ export default function CartDrawer({ isOpen, onClose }) {
                       <div className="flex flex-col items-end leading-none">
                         <span className="font-black text-[#f15a24] text-sm">{money(item.line_total)}</span>
                         {item.qty > 1 && (
-                          <span className="text-[10px] font-bold text-gray-400 mt-1">{item.qty} × {money(item.unit_price)}</span>
+                          <span className="text-[10px] font-bold text-gray-600 mt-1">{item.qty} × {money(item.unit_price)}</span>
                         )}
                       </div>
                     </div>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>
