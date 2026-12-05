@@ -1,169 +1,118 @@
-# 🛒  Projoss — Complete Laravel E-Commerce & Marketplace Platform
+# Muktadir Tech — E-Commerce Platform
 
-A modern, blazing-fast, and high-converting Online Marketplace & E-Commerce platform built with **Laravel 11**, **Inertia.js**, **React**, and **Tailwind CSS**. Specially optimized for Bangladeshi D2C brands, multi-vendor marketplaces, and global online stores with built-in Courier integrations, Fraud Protection, 1-Click COD Checkout, and Abandoned Cart Recovery.
-
----
-
-## 👨‍💻 Author & Developer Details
-
-* **Created By:** **MD Sabuj**
-* **Founder & Official Website:** [projoss.com](https://projoss.com)
-* **Developer Portfolio:** [projoss.com/sabuj](https://projoss.com/sabuj)
-* **Project Support:** [support@projoss.com](mailto:support@projoss.com)
+Custom Laravel + Inertia + React e-commerce storefront and operations dashboard powering **Muktadir Tech** (*"Your everyday online marketplace"*). Built for high Lighthouse / PageSpeed performance, hierarchical catalog browsing, automated courier dispatch, multi-provider fraud protection, and fast Cash-on-Delivery checkout.
 
 ---
 
-## 🎥 Video Installation & Setup Tutorial
+## Tech Stack
 
-Watch the complete step-by-step video tutorial to install and configure the platform on localhost or cPanel / VPS hosting:
-
-▶️ **[Click Here to Watch Video Tutorial on YouTube](https://youtu.be/tr6TX4G7bsA)**
-
----
-
-## 📜 License & Resale Rights
-
-> **✅ COMMERCIAL & RESALE LICENSE GRANTED**
-> 
-> You have full commercial rights to:
-> - Use this source code for your own e-commerce business or client projects.
-> - Modify, rebrand, customize, and extend all features.
-> - **Resale Allowed:** You may package, resell, or distribute this script as part of your commercial solutions and agency offerings.
-
----
-
-## ⚙️ Server & System Requirements
-
-Before installing, ensure your local environment or hosting server meets the following requirements:
-
-| Requirement | Supported / Recommended Version |
+| Layer | Technology |
 | :--- | :--- |
-| **PHP Version** | **PHP 8.2 or PHP 8.3+** *(PHP 8.3 Recommended)* |
-| **Database** | **MySQL 5.7+ / 8.0+** or **MariaDB 10.3+** |
-| **Web Server** | Apache (mod_rewrite), Nginx, LiteSpeed, or cPanel |
-| **Composer** | Composer 2.x |
-| **Node.js** | Node.js v18+ or v20+ & NPM |
-| **PHP Extensions** | `BCMath`, `Ctype`, `cURL`, `DOM`, `Fileinfo`, `Filter`, `GD` / `Imagick`, `JSON`, `Mbstring`, `OpenSSL`, `PCRE`, `PDO`, `pdo_mysql`, `Tokenizer`, `XML` |
+| **Backend** | PHP 8.3+, Laravel 13, Inertia Laravel v3 |
+| **Frontend** | React 19, Inertia React v3, Vite 8, Tailwind CSS v4 |
+| **Database** | MySQL 8.0+ / MariaDB 10.3+ or SQLite |
+| **Testing** | PHPUnit 12 |
 
 ---
 
-## 🔑 Default Login Credentials
+## Branding & Storefront Customizations
 
-Access your Admin Dashboard immediately after database setup:
-
-* **Admin Login URL:** `https://yourdomain.com/admin/login` (Local: `http://127.0.0.1:8000/admin/login`)
-
-| User Role | Email Address | Password |
-| :--- | :--- | :--- |
-| **Super Admin / Store Owner** | `admin@projoss.com` *(or `admin@projoss.test`)* | `password` |
-| **Demo Customer Account** | `customer@projoss.com` *(or `customer@projoss.test`)* | `password` |
-
-*(You can change all admin credentials directly from Admin ➔ Profile / Settings).*
+- **Muktadir Tech Storefront & Layout (`StorefrontLayout.jsx`, `Home.jsx`):**
+  - Tight-cropped horizontal header/footer logo assets served from optimized WebP variants (`logo_url()`), paired with a dedicated `1:1` square WebP favicon (`favicon_url()`) and mtime-aware cache busting (`branding_cache_buster()`).
+  - Balanced `justify-between` header flex layout across brand logo, global search (`Ctrl+K` / `Cmd+K`), and quick-action navigation, plus mobile drawer and sticky mobile navigation bar.
+  - **Toggleable Announcement Bar:** Seller-controlled top promo banner (`header_promo_enabled`, `header_promo_text`, `header_promo_link`) editable under **Admin → Settings → Homepage Config**; hides completely when disabled or left blank.
+- **Performance & Core Web Vitals Optimization:**
+  - Pre-optimized local WebP derivatives under `public/uploads/_opt/` resolved transparently via `optimized_upload_path()` and `optimized_image_url()`, plus responsive CDN sizing rules.
+  - Preloaded LCP hero/product images (`fetchpriority="high"`), Vite manifest `modulepreload` hints, non-blocking web font loading, explicit image dimensions, and zero-CLS layouts.
+- **Hierarchical Categories & Automated Emoji Icons (`CategoryIconResolver`, `Category.php`):**
+  - Cached two-query storefront tree builder (`Category::storefrontIndex()`) handling multi-level category trees while surfacing only active, populated branches in navigation menus, Featured Categories, and Shop filters.
+  - Keyword + parent-inheritance emoji icon resolver (`App\Support\CategoryIconResolver`) wired into category creation (`CategoryController`), category sync (`sync:mongo-categories`), seeding, and idempotent migration backfill (`2026_12_05_000001_populate_category_icons`).
+  - Paginated Admin Category Manager with search, parent filter, status filter, sort controls, inline visibility toggle, and bulk actions.
+- **Fraud Guard & Courier Integrations (`FakeOrderGuard`, `SteadfastFraudGuardService`):**
+  - Multi-provider checkout screening via **Steadfast Native Fraud API** and **BD Courier**, plus IP/device/phone blocklists, order cooldowns, configurable risk-level blocks, and an Admin Manual Phone Checker.
+  - Order dispatch integrations for Steadfast Courier, Pathao Courier, and RedX Logistics, alongside printable invoices.
+- **Admin UX & Store Operations (`AdminLayout.jsx`, `Settings.jsx`):**
+  - Persistent admin sidebar scroll and collapsible group states across reloads and saves, auto-focusing active routes such as **Fraud Guard** and **Settings**.
+  - URL-synced Settings tabs (`?tab=...`), Storefront CTA & button customizer, Abandoned Checkouts CRM, Flash Sale & Coupons manager, Rich Text Product Editor, Landing Pages builder, Telegram Order Alerts, and analytics tracking (GTM, GA4, Meta Pixel & CAPI, Google Ads, TikTok Pixel).
 
 ---
 
-## 🚀 Step-by-Step Installation Guide
+## System Requirements
 
-### Method 1: Local Development Setup (Quick Start)
+- **PHP:** `8.3+` with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `gd` (or `imagick`), `json`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_mysql` / `pdo_sqlite`, `tokenizer`, `xml`
+- **Database:** MySQL 8.0+ / MariaDB 10.3+ / SQLite
+- **Node.js & Tooling:** Node.js `18+` (or `20+`), npm, Composer `2.x`
 
-1. **Clone or Extract Project:**
-   ```bash
-   cd shop
-   ```
+---
 
-2. **Install PHP & Node Dependencies:**
+## Local Setup
+
+1. **Install dependencies:**
    ```bash
    composer install
    npm install
    ```
 
-3. **Configure Environment File:**
+2. **Configure environment:**
    ```bash
    cp .env.example .env
    php artisan key:generate
    ```
+   Update database and application settings in `.env` (`APP_URL`, `DB_CONNECTION`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, and `APP_NAME="Muktadir Tech"`).
 
-4. **Setup Database in `.env`:**
-   Open `.env` and enter your database details:
-   ```env
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=shopzy_db
-   DB_USERNAME=root
-   DB_PASSWORD=
-   ```
-
-5. **Run Migrations & Seed Sample Data:**
+3. **Run migrations (and optional seeders):**
    ```bash
+   php artisan migrate
+   # Or, on a fresh database with sample data:
    php artisan migrate --seed
    ```
 
-6. **Create Public Storage Symlink:**
+4. **Link public storage & build frontend assets:**
    ```bash
    php artisan storage:link
-   ```
-
-7. **Build Frontend Assets & Start Servers:**
-   ```bash
-   # In terminal 1 (Laravel backend):
-   php artisan serve --port=8000
-
-   # In terminal 2 (Vite frontend):
-   npm run dev
-   # Or for production build:
    npm run build
    ```
-   Open `http://127.0.0.1:8000` in your browser!
+
+5. **Start local development servers:**
+   ```bash
+   # Terminal 1: Laravel server
+   php artisan serve --port=8000
+
+   # Terminal 2 (optional HMR while editing React/CSS):
+   npm run dev
+   ```
+   Visit `http://127.0.0.1:8000` (storefront) or `http://127.0.0.1:8000/admin/login` (admin panel).
 
 ---
 
-### Method 2: cPanel & Shared Hosting Installation
+## Artisan Commands & Maintenance
 
-1. **Upload Files:**
-   - Zip the project files (excluding `node_modules` and `.git`).
-   - Upload and extract inside your cPanel directory (e.g. `public_html` or a subfolder).
-   - Set document root to point to the `public/` directory (or use standard `.htaccess` routing).
-2. **Create MySQL Database & User:**
-   - In cPanel, go to **MySQL Database Wizard**, create a database and user, and assign All Privileges.
-3. **Configure `.env`:**
-   - Edit `.env` with your domain URL (`APP_URL`), database name, DB user, and DB password.
-   - Set `APP_ENV=production` and `APP_DEBUG=false`.
-4. **Import Database:**
-   - Run `php artisan migrate --seed` via cPanel Terminal, OR import the provided SQL file via phpMyAdmin.
-5. **Storage Symlink:**
-   - In cPanel Terminal, run `php artisan storage:link`.
-6. **Compile Assets:**
-   - Run `npm run build` locally and upload the generated `public/build` directory to your server.
+- **Sync Categories & Populate Emoji Icons:**
+  ```bash
+  php artisan sync:mongo-categories
+  ```
+- **Sync Products Catalog:**
+  ```bash
+  php artisan sync:mongo-products
+  ```
+- **Run Automated Test Suite:**
+  ```bash
+  php artisan test
+  ```
 
 ---
 
-## 💎 Powerful E-Commerce Features Included
+## Production Deployment (cPanel / Apache / VPS)
 
-* **⚡ 1-Click COD Quick Order Modal:** High-converting popup checkout on product pages with instant **➕ / ➖ Quantity Controls**, address auto-fill, and live order summary.
-* **🚚 Free Home Delivery Toggle:** Set individual products to Free Shipping with ৳0 delivery charge and clean storefront badges.
-* **📦 Automated Courier Integrations:**
-  - **Steadfast Courier API** (Automatic parcel creation, numeric Consignment / Parcel ID tracking).
-  - **Pathao Courier** & **RedX Logistics** support.
-* **🛡️ Fake Order Guard (Fraud Protection):**
-  - Instant IP blocking, device fingerprinting, and phone order limits.
-  - Automatic **BD Courier Delivery Success Rate & Fraud Checker**.
-* **🛒 Abandoned Checkouts CRM:**
-  - 1-Click "Create Order & Mark as Recovered" feature.
-  - Direct WhatsApp Recovery Message templates.
-* **🎨 Storefront CTA & Button Customizer:** Customize button text, colors, icons, and behavior for COD, WhatsApp, Call, Add to Cart, and Buy Now buttons.
-* **📝 Rich Text Product Description Editor:** Full WYSIWYG editor with Bold, Italic, Lists, Alignments, Headings, and HTML mode for both Short and Full descriptions.
-* **📱 Mobile First Design:** Fully responsive layout with bottom sheets, smooth touch gestures, and iOS typing fix.
-* **💳 Payment Gateways:** Cash on Delivery (COD) + Mobile Banking (bKash, Nagad, Rocket).
-* **🧾 Printable Thermal Invoices:** 1-Click POS invoice and courier parcel slips with QR/barcode ready layout.
-
----
-
-## 🤝 Support & Customization
-
-If you need any custom features, payment gateway integrations, or specialized design setups:
-- **Developer Website:** [projoss.com/sabuj](https://projoss.com/sabuj)
-- **Company Website:** [projoss.com](https://projoss.com)
-- **Email:** [support@projoss.com](mailto:support@projoss.com)
-
-*Developed with ❤️ by **MD Sabuj** — Founder of [projoss.com](https://projoss.com)*
+1. Run `npm run build` locally so `public/build/` contains compiled assets (and ensure no `public/hot` dev flag file is present).
+2. Configure `.env` with `APP_ENV=production`, `APP_DEBUG=false`, production `APP_URL`, database credentials, and mail settings.
+3. Point the web server document root to `public/` (or keep root `.htaccess` routing to `public/`).
+4. Execute database migrations and cache warmers on the server:
+   ```bash
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+5. Ensure `storage/`, `bootstrap/cache/`, and `public/uploads/` are writable (`755` / `775`).
