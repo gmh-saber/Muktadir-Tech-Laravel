@@ -2311,12 +2311,12 @@ export default function Settings({ settings }) {
                     <Field label="Encryption" error={errors.mail_encryption}>
                       <select value={data.mail_encryption} onChange={e => setData('mail_encryption', e.target.value)} className={inputClass}>
                         <option value="none">None</option>
-                        <option value="tls">TLS (Port 587)</option>
-                        <option value="ssl">SSL (Port 465)</option>
+                        <option value="tls">TLS (Port 587 / 2587)</option>
+                        <option value="ssl">SSL (Port 465 / 2465)</option>
                       </select>
                     </Field>
-                    <Field label="Host" error={errors.mail_host}><input value={data.mail_host} onChange={e => setData('mail_host', e.target.value)} className={inputClass} placeholder="e.g. smtp.gmail.com" /></Field>
-                    <Field label="Port" error={errors.mail_port}><input value={data.mail_port} onChange={e => setData('mail_port', e.target.value)} className={inputClass} placeholder="465 or 587" /></Field>
+                    <Field label="Host" error={errors.mail_host}><input value={data.mail_host} onChange={e => setData('mail_host', e.target.value)} className={inputClass} placeholder="e.g. smtp.resend.com" /></Field>
+                    <Field label="Port" error={errors.mail_port}><input value={data.mail_port} onChange={e => setData('mail_port', e.target.value)} className={inputClass} placeholder="587, 2587, 465, or 2465" /></Field>
                     <Field label="Username" error={errors.mail_username}><input value={data.mail_username} onChange={e => setData('mail_username', e.target.value)} className={inputClass} placeholder="e.g. mail@example.com" /></Field>
                     <Field label="Password" error={errors.mail_password}><input type="password" value={data.mail_password} onChange={e => setData('mail_password', e.target.value)} className={inputClass} placeholder="Leave blank to keep unchanged" /></Field>
                     <Field label="From Address" error={errors.mail_from_address}><input value={data.mail_from_address} onChange={e => setData('mail_from_address', e.target.value)} className={inputClass} placeholder="e.g. no-reply@example.com" /></Field>
@@ -2382,10 +2382,10 @@ export default function Settings({ settings }) {
                             <p className="font-semibold">{mailTestResult.message}</p>
                             {!mailTestResult.success && (
                               <ul className="list-disc list-inside text-gray-600 mt-1 space-y-0.5 text-[11px]">
-                                <li>Port <strong>465</strong> usually requires <strong>SSL</strong> encryption.</li>
-                                <li>Port <strong>587</strong> usually requires <strong>TLS</strong> encryption.</li>
+                                <li>Port <strong>465 / 2465</strong> requires <strong>SSL</strong> encryption.</li>
+                                <li>Port <strong>587 / 2587</strong> requires <strong>TLS</strong> encryption.</li>
+                                <li>If ports <strong>25 / 465 / 587</strong> return <em>Connection refused</em> on a cloud/sandbox VM, use alternative SMTP ports such as <strong>2587</strong> (TLS) or <strong>2465</strong> (SSL).</li>
                                 <li>For Gmail, enable 2-Step Verification and use a 16-character <strong>App Password</strong> instead of your regular password.</li>
-                                <li>Ensure your hosting provider allows outbound connections on your SMTP port.</li>
                               </ul>
                             )}
                           </div>

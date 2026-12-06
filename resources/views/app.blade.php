@@ -11,6 +11,9 @@
         $defaultMetaDesc = trim((string) setting('default_meta_description', $siteName . ' — Flash deals, vouchers, and authentic products with fast Cash on Delivery across Bangladesh.'));
         $metaDescription = $defaultMetaDesc;
         $lcpImageUrl = null;
+        $lcpMobileImageUrl = null;
+        $lcpMobileWidth = 640;
+        $lcpSideImageUrl = null;
         $lcpCrossOrigin = false;
 
         if ($component === 'Storefront/Home') {
@@ -20,6 +23,15 @@
             }
             if (!empty($firstBanner)) {
                 $lcpImageUrl = optimized_image_url((string) $firstBanner, 1200);
+            }
+            $firstMobileBanner = data_get($props['heroBanners'] ?? [], '0.mobile_image');
+            if (!empty($firstMobileBanner)) {
+                $lcpMobileWidth = (int) (data_get($props['heroBanners'] ?? [], '0.mobile_image_width') ?: 640);
+                $lcpMobileImageUrl = optimized_image_url((string) $firstMobileBanner, $lcpMobileWidth);
+            }
+            $sideBanner = data_get($props['heroSideBanner'] ?? null, 'image');
+            if (!empty($sideBanner)) {
+                $lcpSideImageUrl = optimized_image_url((string) $sideBanner, 600);
             }
         } elseif ($component === 'Storefront/Product') {
             $prod = $props['product'] ?? [];
@@ -56,49 +68,76 @@
         $savedHeaderNavText = setting('header_nav_text', '');
         $savedHeaderNavHover = setting('header_nav_hover', '');
 
+        $isHot = is_file(public_path('hot'));
+        $isStorefront = str_starts_with($component, 'Storefront/');
+        $cssEntry = $isStorefront ? 'resources/css/storefront.css' : 'resources/css/app.css';
+        $inlineStorefrontCss = null;
         $pageModulePreloads = [];
-        if ($component !== '' && ! is_file(public_path('hot')) && is_file(public_path('build/manifest.json'))) {
+        if (! $isHot && is_file(public_path('build/manifest.json'))) {
             static $viteManifest = null;
             if ($viteManifest === null) {
                 $viteManifest = json_decode((string) file_get_contents(public_path('build/manifest.json')), true) ?: [];
             }
-            $entryKey = "resources/js/Pages/{$component}.jsx";
-            $seenKeys = [];
-            $collectImports = function (string $key) use (&$collectImports, &$pageModulePreloads, &$seenKeys, $viteManifest): void {
-                if (isset($seenKeys[$key]) || ! isset($viteManifest[$key])) {
-                    return;
+            if ($isStorefront && ! empty($viteManifest['resources/css/storefront.css']['file'])) {
+                $cssPath = public_path('build/' . ltrim($viteManifest['resources/css/storefront.css']['file'], '/'));
+                if (is_file($cssPath)) {
+                    $inlineStorefrontCss = (string) file_get_contents($cssPath);
                 }
-                $seenKeys[$key] = true;
-                $item = $viteManifest[$key];
-                if (! empty($item['file']) && str_ends_with($item['file'], '.js')) {
-                    $pageModulePreloads[] = asset('build/' . ltrim($item['file'], '/'));
-                }
-                foreach ($item['imports'] ?? [] as $imp) {
-                    $collectImports($imp);
-                }
-            };
-            $collectImports($entryKey);
-            $pageModulePreloads = array_values(array_unique($pageModulePreloads));
+            }
+            if ($component !== '') {
+                $appCoveredKeys = [];
+                $collectApp = function (string $key) use (&$collectApp, &$appCoveredKeys, $viteManifest): void {
+                    if (isset($appCoveredKeys[$key]) || ! isset($viteManifest[$key])) {
+                        return;
+                    }
+                    $appCoveredKeys[$key] = true;
+                    foreach ($viteManifest[$key]['imports'] ?? [] as $imp) {
+                        $collectApp($imp);
+                    }
+                };
+                $collectApp('resources/js/app.jsx');
+
+                $entryKey = "resources/js/Pages/{$component}.jsx";
+                $seenKeys = [];
+                $collectImports = function (string $key) use (&$collectImports, &$pageModulePreloads, &$seenKeys, $appCoveredKeys, $viteManifest): void {
+                    if (isset($seenKeys[$key]) || ! isset($viteManifest[$key])) {
+                        return;
+                    }
+                    $seenKeys[$key] = true;
+                    $item = $viteManifest[$key];
+                    if (! isset($appCoveredKeys[$key]) && ! empty($item['file']) && str_ends_with($item['file'], '.js')) {
+                        $pageModulePreloads[] = '/build/' . ltrim($item['file'], '/');
+                    }
+                    foreach ($item['imports'] ?? [] as $imp) {
+                        $collectImports($imp);
+                    }
+                };
+                $collectImports($entryKey);
+                $pageModulePreloads = array_values(array_unique($pageModulePreloads));
+            }
         }
     @endphp
     <title inertia>{{ $siteName }}</title>
     <meta name="description" content="{{ $metaDescription }}" />
     <meta name="site-name" content="{{ $siteName }}" />
     <link rel="icon" href="{{ favicon_url() }}" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     @if(str_starts_with($component, 'Storefront/'))
     <link rel="preconnect" href="https://static-01.daraz.com.bd" crossorigin />
+    @endif
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-tight-latin.woff2" crossorigin />
+    @if($lcpImageUrl)
+        @if($lcpMobileImageUrl)
+    <link rel="preload" as="image" href="{{ $lcpImageUrl }}" imagesrcset="{{ $lcpMobileImageUrl }} {{ $lcpMobileWidth }}w, {{ $lcpImageUrl }} 1000w" imagesizes="(max-width: 640px) calc(100vw - 24px), 860px" fetchpriority="high" @if($lcpCrossOrigin) crossorigin="anonymous" @endif />
+        @else
+    <link rel="preload" as="image" href="{{ $lcpImageUrl }}" fetchpriority="high" @if($lcpCrossOrigin) crossorigin="anonymous" @endif />
+        @endif
+    @endif
+    @if($lcpSideImageUrl)
+    <link rel="preload" as="image" href="{{ $lcpSideImageUrl }}" media="(min-width: 1024px)" />
     @endif
     @foreach($pageModulePreloads as $preloadHref)
     <link rel="modulepreload" href="{{ $preloadHref }}" />
     @endforeach
-    @if($lcpImageUrl)
-    <link rel="preload" as="image" href="{{ $lcpImageUrl }}" fetchpriority="high" @if($lcpCrossOrigin) crossorigin="anonymous" @endif />
-    @endif
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
     <style id="theme-root-variables">
         :root {
             --brand-primary: {{ $activeBrandColor }};
@@ -121,8 +160,15 @@
         }
     </style>
     @include('partials.tracking-head')
+    @if($isHot)
     @viteReactRefresh
-    @vite(['resources/css/app.css', 'resources/js/app.jsx'])
+    @endif
+    @if($inlineStorefrontCss !== null)
+    <style id="storefront-inline-css">{!! $inlineStorefrontCss !!}</style>
+    @vite('resources/js/app.jsx')
+    @else
+    @vite([$cssEntry, 'resources/js/app.jsx'])
+    @endif
     @inertiaHead
 </head>
 <body class="antialiased">

@@ -88,7 +88,7 @@ class Category extends Model
                     'slug'            => $row->slug,
                     'parent_id'       => $row->parent_id ? (int) $row->parent_id : null,
                     'icon'            => $row->icon,
-                    'image'           => $row->image,
+                    'image'           => $row->image ? optimized_upload_path($row->image) : $row->image,
                     'position'        => (int) $row->position,
                     'direct_products' => $directCounts[$id] ?? 0,
                 ];

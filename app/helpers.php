@@ -96,9 +96,13 @@ if (! function_exists('configure_mail_from_settings')) {
             $encryption = $overrides['mail_encryption'] ?? (setting('mail_encryption', 'tls') ?: 'tls');
 
             // DB value wins; fall back to .env / config when DB field is blank.
-            $host     = $overrides['mail_host'] ?? (setting('mail_host') ?: config('mail.mailers.smtp.host', ''));
+            $host     = trim((string) ($overrides['mail_host'] ?? (setting('mail_host') ?: config('mail.mailers.smtp.host', ''))));
             $port     = (int) ($overrides['mail_port'] ?? (setting('mail_port') ?: config('mail.mailers.smtp.port', 587)));
             $username = $overrides['mail_username'] ?? (setting('mail_username') ?: config('mail.mailers.smtp.username') ?: null);
+            $username = is_string($username) ? trim($username) : $username;
+            if ($username === '') {
+                $username = null;
+            }
             $password = $overrides['mail_password'] ?? (setting('mail_password') ?: config('mail.mailers.smtp.password') ?: null);
 
             // If we still have no host, fall back to log so mail doesn't crash silently.
@@ -110,8 +114,8 @@ if (! function_exists('configure_mail_from_settings')) {
                 return 'log';
             }
 
-            // Determine scheme: port 465 or ssl encryption requires 'smtps', otherwise 'smtp'
-            $scheme = ($encryption === 'ssl' || $port === 465) ? 'smtps' : 'smtp';
+            // Determine scheme: implicit SSL ports (465, Resend alt 2465) or ssl encryption require 'smtps', otherwise 'smtp'
+            $scheme = ($encryption === 'ssl' || in_array($port, [465, 2465], true)) ? 'smtps' : 'smtp';
 
             config([
                 'mail.default'                 => 'smtp',
@@ -361,6 +365,49 @@ if (! function_exists('optimized_upload_path')) {
     }
 }
 
+if (! function_exists('responsive_upload_variant')) {
+    /**
+     * Resolve a resized WebP derivative (e.g. -640.webp or -192.webp) under uploads/_opt/
+     * when present and not older than the original file.
+     */
+    function responsive_upload_variant(string $path, int $width): ?string
+    {
+        $trimmed = trim($path);
+        if ($trimmed === '' || str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            return null;
+        }
+
+        $leadingSlash = str_starts_with($trimmed, '/');
+        $relative = ltrim($trimmed, '/');
+        if (str_starts_with($relative, 'uploads/_opt/')) {
+            $subPath = substr($relative, strlen('uploads/_opt/'));
+            $origRelative = null;
+        } elseif (str_starts_with($relative, 'uploads/')) {
+            $subPath = substr($relative, strlen('uploads/'));
+            $origRelative = $relative;
+        } else {
+            return null;
+        }
+
+        $dotPos = strrpos($subPath, '.');
+        $baseSub = $dotPos !== false ? substr($subPath, 0, $dotPos) : $subPath;
+        if (str_ends_with($baseSub, "-{$width}")) {
+            $variantRelative = 'uploads/_opt/' . $baseSub . '.webp';
+        } else {
+            $variantRelative = 'uploads/_opt/' . $baseSub . "-{$width}.webp";
+        }
+        $variantFull = public_path($variantRelative);
+
+        if (is_file($variantFull) && filesize($variantFull) > 0) {
+            if ($origRelative === null || ! is_file(public_path($origRelative)) || filemtime($variantFull) >= filemtime(public_path($origRelative))) {
+                return ($leadingSlash ? '/' : '') . $variantRelative;
+            }
+        }
+
+        return null;
+    }
+}
+
 if (! function_exists('optimized_image_url')) {
     /**
      * Resolve any local or external product/banner image path into an optimized full URL
@@ -495,6 +542,62 @@ if (! function_exists('logo_url')) {
         $fav = public_path('theme/favicon.svg');
 
         return asset('theme/favicon.svg') . (is_file($fav) ? ('?v=' . filemtime($fav)) : '?v=1');
+    }
+}
+
+if (! function_exists('logo_mobile_url')) {
+    /** Compact 192w variant of the custom logo when generated in uploads/_opt/. */
+    function logo_mobile_url(int $width = 192): ?string
+    {
+        $l = trim((string) setting('logo', ''));
+        if ($l === '' || ! branding_asset_is_usable($l)) {
+            return null;
+        }
+        $variant = responsive_upload_variant($l, $width);
+        if (! $variant) {
+            return null;
+        }
+        $full = public_path(ltrim($variant, '/'));
+        $ver = is_file($full) ? ('?v=' . filemtime($full)) : '';
+
+        return asset(ltrim($variant, '/')) . $ver;
+    }
+}
+
+if (! function_exists('logo_meta')) {
+    /** Intrinsic width/height and header/footer display widths for the active custom logo. */
+    function logo_meta(): ?array
+    {
+        $l = trim((string) setting('logo', ''));
+        if ($l === '' || ! branding_asset_is_usable($l)) {
+            return null;
+        }
+        if (str_starts_with($l, 'http://') || str_starts_with($l, 'https://')) {
+            return null;
+        }
+
+        $relative = ltrim(optimized_upload_path($l), '/');
+        $full = str_starts_with($relative, 'uploads/')
+            ? public_path($relative)
+            : public_path('storage/' . $relative);
+        if (! is_file($full)) {
+            return null;
+        }
+
+        $info = @getimagesize($full);
+        if (! $info || empty($info[0]) || empty($info[1])) {
+            return null;
+        }
+
+        [$w, $h] = [(int) $info[0], (int) $info[1]];
+        $ratio = $w / max(1, $h);
+
+        return [
+            'w'        => $w,
+            'h'        => $h,
+            'header_w' => max(24, (int) round(56 * $ratio)),
+            'footer_w' => max(24, (int) round(48 * $ratio)),
+        ];
     }
 }
 

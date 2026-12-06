@@ -48,9 +48,17 @@ export default function ProductCard({ product, priority = false }) {
     discount = Math.round(((product.regular_price - product.sale_price) / product.regular_price) * 100);
   }
 
-  const primaryImage = product.images?.find(img => img.is_primary)?.path || product.images?.[0]?.path;
+  const primaryImgObj = product.images?.find(img => img.is_primary) || product.images?.[0];
+  const primaryImage = primaryImgObj?.path;
   const imageSrc = imageUrl(primaryImage, product.name, { size: 400 });
   const useCors = isCdnCorsImage(imageSrc);
+  const cdn200 = useCors && primaryImage ? imageUrl(primaryImage, product.name, { size: 200 }) : null;
+  const cdn250 = useCors && primaryImage ? imageUrl(primaryImage, product.name, { size: 250 }) : null;
+  const local250 = !useCors && primaryImgObj?.opt_250 ? imageUrl(primaryImgObj.opt_250, product.name) : null;
+  const local400 = !useCors && primaryImgObj?.opt_400 ? imageUrl(primaryImgObj.opt_400, product.name) : null;
+  const srcSetValue = (cdn200 && cdn250 && cdn200 !== imageSrc)
+    ? `${cdn200} 200w, ${cdn250} 250w, ${imageSrc} 400w`
+    : (local250 && local400 ? `${local250} 250w, ${local400} 400w, ${imageSrc} 800w` : (local400 ? `${local400} 400w, ${imageSrc} 800w` : undefined));
   const stock = Math.max(0, parseInt(product.stock_quantity) || 0);
   const rating = Math.max(0, Math.min(5, Math.round(parseFloat(product.rating) || 0)));
   const ctaAction = app.settings?.product_cta_action || 'checkout';
@@ -115,6 +123,8 @@ export default function ProductCard({ product, priority = false }) {
           {imageSrc && !imageError ? (
             <img
               src={imageSrc}
+              srcSet={srcSetValue}
+              sizes={srcSetValue ? '(max-width: 640px) 46vw, 210px' : undefined}
               width="400"
               height="400"
               onError={() => setImageError(true)}

@@ -1,0 +1,8 @@
+@import 'tailwindcss' source(none);
+
+@source '../js/Pages/Storefront';
+@source '../js/Components/Storefront';
+@source '../js/Layouts/StorefrontLayout.jsx';
+@source '../views/app.blade.php';
+
+@import './theme.css';

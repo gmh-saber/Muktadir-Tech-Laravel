@@ -1,8 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { trackPageView } from '@/lib/tracking';
 import { generateThemePalette, applyAdminTheme, getLocalAdminTheme } from '@/lib/adminTheme';
-import '../css/app.css';
 
 // Apply stored or initial brand theme immediately
 if (typeof window !== 'undefined') {
@@ -68,7 +67,11 @@ createInertiaApp({
         return loader();
     },
     setup({ el, App, props }) {
-        createRoot(el).render(<App {...props} />);
+        if (el.hasAttribute('data-server-rendered') || el.innerHTML.trim() !== '') {
+            hydrateRoot(el, <App {...props} />);
+        } else {
+            createRoot(el).render(<App {...props} />);
+        }
     },
     progress: {
         color: '#f15a24',

@@ -151,7 +151,7 @@ export default function StorefrontLayout({ children, title, description, activeC
 
             <a href="/" className="flex items-center gap-2 shrink-0 flex-1 md:flex-none justify-center md:justify-start" aria-label={`${app?.name || 'Store'} Home`}>
               {app?.logo_url
-                ? <img src={app.logo_url} alt={app?.name || 'Logo'} width="137" height="56" decoding="async" className="h-11 sm:h-12 md:h-14 w-auto max-w-[170px] sm:max-w-[200px] md:max-w-[220px] object-contain" />
+                ? <img src={app.logo_url} srcSet={app?.logo_mobile_url && (app?.logo_meta?.w || 512) > 192 ? `${app.logo_mobile_url} 192w, ${app.logo_url} ${app?.logo_meta?.w || 512}w` : undefined} sizes={app?.logo_mobile_url && (app?.logo_meta?.w || 512) > 192 ? `(max-width: 768px) 120px, ${app?.logo_meta?.header_w || 145}px` : undefined} alt={app?.name || 'Logo'} width={app?.logo_meta?.header_w || 137} height="56" decoding="async" className="h-11 sm:h-12 md:h-14 w-auto max-w-[170px] sm:max-w-[200px] md:max-w-[220px] object-contain" />
                 : <span className="text-[#f15a24] font-black text-2xl tracking-tight">{app?.name || 'Projoss'}</span>
               }
             </a>
@@ -191,7 +191,7 @@ export default function StorefrontLayout({ children, title, description, activeC
               {/* Account dropdown */}
               {auth?.user ? (
                 <div className="hidden md:block relative group">
-                  <button type="button" aria-label="Account menu" className="flex flex-col items-center justify-center gap-1 text-gray-700 hover:text-[#f15a24] transition-colors">
+                  <button type="button" aria-label={`${auth.user.name.split(' ')[0]} account menu`} className="flex flex-col items-center justify-center gap-1 text-gray-700 hover:text-[#f15a24] transition-colors">
                     <svg className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                       <circle cx="12" cy="8" r="4"/><path strokeLinecap="round" strokeLinejoin="round" d="M4 21v-1a8 8 0 0116 0v1"/>
                     </svg>
@@ -535,7 +535,7 @@ export default function StorefrontLayout({ children, title, description, activeC
               <div className="lg:col-span-2">
                 <a href="/" aria-label={`${app?.name || 'Store'} Home`} className="inline-flex items-center gap-2 mb-5">
                   {app?.logo_url
-                    ? <img src={app.logo_url} alt={`${app?.name || 'Store'} logo`} width="122" height="50" loading="lazy" decoding="async" className="h-12 w-auto max-w-[200px] object-contain" />
+                    ? <img src={app.logo_url} srcSet={app?.logo_mobile_url && (app?.logo_meta?.w || 512) > 192 ? `${app.logo_mobile_url} 192w, ${app.logo_url} ${app?.logo_meta?.w || 512}w` : undefined} sizes={app?.logo_mobile_url && (app?.logo_meta?.w || 512) > 192 ? `(max-width: 768px) 120px, ${app?.logo_meta?.footer_w || 125}px` : undefined} alt={`${app?.name || 'Store'} logo`} width={app?.logo_meta?.footer_w || 122} height="48" loading="lazy" decoding="async" className="h-12 w-auto max-w-[200px] object-contain" />
                     : <span className="text-[#f15a24] font-black text-xl">{app?.name}</span>
                   }
                 </a>

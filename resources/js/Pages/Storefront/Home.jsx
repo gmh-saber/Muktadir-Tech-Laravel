@@ -150,6 +150,8 @@ export default function HomePage({
                    heroBanners.map((banner, index) => {
                      const isFirstSlide = index === 0;
                      const slideSrc = banner.image ? imageUrl(banner.image, banner.title || 'Banner', { size: 1200 }) : null;
+                     const slideMobileW = banner.mobile_image_width || 640;
+                     const slideMobileSrc = banner.mobile_image ? imageUrl(banner.mobile_image, banner.title || 'Banner', { size: slideMobileW }) : null;
                      const slideCors = slideSrc ? isCdnCorsImage(slideSrc) : false;
                      return (
                      <div key={banner.id || index} className="w-full shrink-0 h-full relative">
@@ -161,6 +163,8 @@ export default function HomePage({
                          {slideSrc ? (
                            <img 
                              src={slideSrc}
+                             srcSet={slideMobileSrc ? `${slideMobileSrc} ${slideMobileW}w, ${slideSrc} 1000w` : undefined}
+                             sizes={slideMobileSrc ? '(max-width: 640px) calc(100vw - 24px), 860px' : undefined}
                              width="1000"
                              height="400"
                              loading={isFirstSlide ? 'eager' : 'lazy'}
@@ -204,7 +208,7 @@ export default function HomePage({
                   <button 
                     type="button"
                     onClick={prevSlide} 
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 bg-white/90 hover:bg-white shadow-md flex items-center justify-center rounded-full text-[#f15a24] opacity-80 md:opacity-0 group-hover:opacity-100 transition-all z-20 cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 bg-white/90 hover:bg-white shadow-md flex items-center justify-center rounded-full text-[#f15a24] opacity-80 md:opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-20 cursor-pointer"
                     aria-label="Previous slide"
                   >
                     <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7"/></svg>
@@ -212,7 +216,7 @@ export default function HomePage({
                   <button 
                     type="button"
                     onClick={nextSlide} 
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 bg-white/90 hover:bg-white shadow-md flex items-center justify-center rounded-full text-[#f15a24] opacity-80 md:opacity-0 group-hover:opacity-100 transition-all z-20 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 md:w-10 md:h-10 bg-white/90 hover:bg-white shadow-md flex items-center justify-center rounded-full text-[#f15a24] opacity-80 md:opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-20 cursor-pointer"
                     aria-label="Next slide"
                   >
                     <svg className="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -388,15 +392,21 @@ export default function HomePage({
       {middleBanners?.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col gap-6">
-            {middleBanners.map(banner => (
+            {middleBanners.map(banner => {
+              const midSrc = banner.image ? imageUrl(banner.image, banner.title || 'Banner', { size: 1200 }) : null;
+              const midMobileW = banner.mobile_image_width || 640;
+              const midMobileSrc = banner.mobile_image ? imageUrl(banner.mobile_image, banner.title || 'Banner', { size: midMobileW }) : null;
+              return (
               <a 
                 key={banner.id} 
                 href={banner.link_url || banner.link || '/shop'} 
                 className="block w-full overflow-hidden rounded-2xl shadow-sm hover:shadow-md transition-shadow group relative bg-gray-100"
               >
-                {banner.image ? (
+                {midSrc ? (
                   <img 
-                    src={imageUrl(banner.image, banner.title || 'Banner', { size: 1200 })}
+                    src={midSrc}
+                    srcSet={midMobileSrc ? `${midMobileSrc} ${midMobileW}w, ${midSrc} 1000w` : undefined}
+                    sizes={midMobileSrc ? '(max-width: 640px) calc(100vw - 32px), 1200px' : undefined}
                     width="1200"
                     height="400"
                     loading="lazy"
@@ -417,7 +427,8 @@ export default function HomePage({
                   </div>
                 )}
               </a>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

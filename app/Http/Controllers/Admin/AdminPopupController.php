@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\PublicUploader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -59,16 +58,11 @@ class AdminPopupController extends Controller
         Setting::put('popup_frequency', (string) ($validated['popup_frequency'] ?? 'once_per_session'));
 
         if ($request->boolean('remove_image')) {
-            $oldImage = setting('popup_image', '');
-            if ($oldImage && !str_starts_with($oldImage, 'http') && file_exists(public_path($oldImage))) {
-                @unlink(public_path($oldImage));
-            }
+            PublicUploader::delete(setting('popup_image', ''));
             Setting::put('popup_image', '');
-        } elseif ($request->hasFile('popup_image_file')) {
-            $file = $request->file('popup_image_file');
-            $filename = 'popup_' . Str::random(12) . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('uploads/popups'), $filename);
-            Setting::put('popup_image', 'uploads/popups/' . $filename);
+        } elseif ($path = PublicUploader::storeFromRequest($request, 'popup_image_file', 'popups', 'png')) {
+            PublicUploader::delete(setting('popup_image', ''));
+            Setting::put('popup_image', $path);
         }
 
         return back()->with('status', 'Popup Notification settings updated successfully!');

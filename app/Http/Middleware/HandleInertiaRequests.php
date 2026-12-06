@@ -54,6 +54,8 @@ class HandleInertiaRequests extends Middleware
             'app' => [
                 'name'            => site_name(),
                 'logo_url'        => logo_url(),
+                'logo_mobile_url' => logo_mobile_url(),
+                'logo_meta'       => logo_meta(),
                 'has_custom_logo' => has_custom_logo(),
                 'favicon_url'     => favicon_url(),
                 'currency_symbol' => setting('currency_symbol', '৳'),

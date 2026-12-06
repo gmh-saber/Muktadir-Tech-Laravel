@@ -730,7 +730,8 @@ Setting::put('show_cards_in_footer', $request->boolean('show_cards_in_footer') ?
             return;
         }
 
-        $path = PublicUploader::storeFromRequest($request, $fileField, 'branding', 'png');
+        $folder = $settingKey === 'favicon' ? 'branding/favicon' : 'branding';
+        $path = PublicUploader::storeFromRequest($request, $fileField, $folder, 'png');
         if ($path) {
             $this->deleteStored(Setting::get($settingKey));
             Setting::put($settingKey, $path);

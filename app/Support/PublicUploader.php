@@ -56,7 +56,10 @@ class PublicUploader
             ]);
         }
 
-        return 'uploads/' . $folder . '/' . $filename;
+        $relative = 'uploads/' . $folder . '/' . $filename;
+        ImageOptimizer::optimizePublicUpload($relative);
+
+        return $relative;
     }
 
     /**
@@ -92,7 +95,10 @@ class PublicUploader
             ]);
         }
 
-        return 'uploads/' . $folder . '/' . $filename;
+        $relative = 'uploads/' . $folder . '/' . $filename;
+        ImageOptimizer::optimizePublicUpload($relative);
+
+        return $relative;
     }
 
     /**
@@ -308,6 +314,7 @@ class PublicUploader
         if (is_file($full)) {
             @unlink($full);
         }
+        ImageOptimizer::deleteOptimizedVariants($relative);
     }
 
     private static function ensureDirectory(string $dir): void
